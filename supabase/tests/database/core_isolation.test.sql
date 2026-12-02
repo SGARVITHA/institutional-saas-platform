@@ -59,8 +59,8 @@ select is((select count(*)::int from public.tenants), 1,
   'student sees only their own tenant');
 select is((select count(*)::int from public.profiles where tenant_id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'), 0,
   'student sees zero profiles from tenant B');
-select is((select count(*)::int from public.profiles), 2,
-  'student sees the two profiles in their own tenant');
+select is((select count(*)::int from public.profiles), 1,
+  'student sees only their own profile');
 select is((select count(*)::int from public.invites), 0,
   'student cannot see invites');
 select is((select count(*)::int from public.audit_log), 0,

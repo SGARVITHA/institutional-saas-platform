@@ -111,3 +111,13 @@ Platform Admin endpoints are the only API code that may use the service-role key
 4. **Admins can change roles directly.** Every change is written to the audit log by a trigger. An admin can demote themselves, so add a guard in the API if that matters.
 5. **Claims lag by up to the token lifetime** after a suspension.
 6. **Tested on a stand-in, not real Supabase.** The 30 tests passed on plain PostgreSQL 16 with pgTAP and a minimal copy of Supabase's `auth` schema and roles. Run `supabase test db` on the real stack before relying on it. If a test fails there, send me the output.
+
+## Data Access Rules — People and Profiles
+
+- Use `public.people` to read people's names and roles within the active tenant.
+- Never use `public.profiles` to retrieve other users' names.
+- `public.profiles` contains private profile information, including email addresses.
+- Students can read only their own profile and membership.
+- Institution admins, HODs, faculty, and placement officers can access profiles and memberships according to their assigned role and tenant.
+- The `public.people` view excludes inactive memberships and deleted profiles.
+- Never bypass these database access rules in frontend code.
