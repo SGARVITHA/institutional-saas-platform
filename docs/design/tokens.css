@@ -1,0 +1,112 @@
+/* Design tokens: Premium Ivory & Champagne
+   Source: your master UI prompt + reference image.
+   Deviations from the prompt are marked "A11Y" (contrast fixes, see step-04 doc).
+   Tailwind CSS v4 syntax. Confirm against the Tailwind docs for the version you install. */
+@import "tailwindcss";
+
+@theme {
+  /* Surfaces */
+  --color-bg: #FFFCF7;
+  /* app background */
+  --color-surface: #FFFDF9;
+  /* primary content surface */
+  --color-surface-2: #F8F4EC;
+  /* secondary background */
+  --color-ivory: #FAF6EF;
+  --color-champagne-100: #F4E9D6;
+  /* tint for cards, never a page background */
+  --color-champagne-200: #EAD9BC;
+
+  /* Dark structure */
+  --color-ink-900: #211F1D;
+  /* sidebar */
+  --color-ink-800: #302E29;
+  /* secondary dark surface */
+  --color-nav-text: #F9F5EE;
+  --color-nav-muted: #C9BFB1;
+
+  /* Brand accent */
+  --color-terracotta-500: #B96E56;
+  /* icons, chart fills, decoration. NOT text backgrounds */
+  --color-terracotta-600: #A35A44;
+  /* A11Y: buttons, active nav, accent text (4.7:1 with warm white) */
+  --color-coral: #C77D63;
+  --color-sage: #A1A38A;
+  --color-olive: #777D58;
+  --color-gold: #C8A46A;
+  --color-rose: #C98D7B;
+  --color-green: #78936D;
+
+  /* Text */
+  --color-text: #302A27;
+  /* 13.8:1 on ivory */
+  --color-text-2: #6F685F;
+  /* A11Y: was #77716A. 5.4:1 on ivory, 4.6:1 on champagne */
+  --color-text-disabled: #A49B90;
+  /* disabled or decorative only. Never for content */
+
+  /* Lines */
+  --color-border: #EAE4DA;
+  /* cards and dividers (decorative) */
+  --color-divider: #E7DFD3;
+  --color-input-border: #8A8277;
+  /* A11Y: form controls need 3:1 against the background */
+
+  /* Status (muted to match the palette) */
+  --color-success: #5F7A55;
+  --color-warning: #8A6A2E;
+  --color-danger: #A3402E;
+
+  /* Typography */
+  --font-display: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* Radii */
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-image: 20px;
+
+  /* Shadows */
+  --shadow-card: 0 1px 2px rgba(48, 42, 39, 0.04), 0 4px 12px rgba(48, 42, 39, 0.05);
+
+  /* Breakpoints */
+  --breakpoint-sm: 40rem;
+  /* 640 */
+  --breakpoint-md: 48rem;
+  /* 768 */
+  --breakpoint-lg: 64rem;
+  /* 1024 */
+  --breakpoint-xl: 80rem;
+  /* 1280 */
+}
+
+:root {
+  --sidebar-width: 240px;
+  --sidebar-width-collapsed: 72px;
+  --topbar-height: 64px;
+  --control-height: 40px;
+  --focus-ring: 0 0 0 2px var(--color-bg), 0 0 0 4px var(--color-terracotta-600);
+}
+
+html {
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* check that DM Sans renders tabular figures */
+:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

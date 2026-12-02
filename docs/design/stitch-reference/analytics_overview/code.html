@@ -1,0 +1,342 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Analytics Overview — CampusOps</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#A35A44',
+        'on-primary': '#F9F5EE',
+        'primary-hover': '#8C4A36',
+        'primary-container': '#FFEDE8',
+        'on-primary-container': '#561F0D',
+        'surface': '#FFFCF7',
+        'on-surface': '#302A27',
+        'on-surface-muted': '#6F685F',
+        'surface-card': '#FFFDF9',
+        'on-surface-card': '#302A27',
+        'surface-subtle': '#F5EFE6',
+        'on-surface-subtle': '#302A27',
+        'sidebar': '#211F1D',
+        'on-sidebar': '#F9F5EE',
+        'sidebar-hover': '#32302E',
+        'border': '#EAE4DA',
+        'form-border': '#8A8277',
+        'tint-terracotta': '#FBF2EC',
+        'tint-olive': '#F3F5EC',
+        'tint-gold': '#FBF6E9',
+        'tint-rose': '#FBF0ED',
+        'chart-olive': '#777D58',
+        'chart-sage': '#A1A38A',
+        'chart-terracotta': '#B96E56',
+        'chart-rose': '#C98D7B',
+        'chart-gold': '#C8A46A',
+        'chart-charcoal': '#211F1D',
+        'success': '#444A29',
+        'on-success': '#FFFFFF',
+        'success-container': '#EFF5C8',
+        'on-success-container': '#191E03',
+        'warning': '#765A27',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FFEED9',
+        'on-warning-container': '#281900',
+        'error': '#93000A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFEDEA',
+        'on-error-container': '#410002',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'step-1': '4px',
+        'step-2': '8px',
+        'step-3': '12px',
+        'step-4': '16px',
+        'step-5': '20px',
+        'step-6': '24px',
+        'step-8': '32px',
+        'step-10': '40px',
+        'step-12': '48px',
+      },
+      fontFamily: {
+        'headline': ['"Cormorant Garamond"', 'sans-serif'],
+        'title': ['"DM Sans"', 'sans-serif'],
+        'metric': ['"DM Sans"', 'sans-serif'],
+        'body': ['"DM Sans"', 'sans-serif'],
+        'label': ['"DM Sans"', 'sans-serif'],
+      },
+      fontSize: {
+        'headline-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', fontWeight: '600' }],
+        'metric-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&amp;family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex bg-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Persistent Compact Charcoal Sidebar -->
+    <aside class="hidden md:flex w-[220px] shrink-0 min-h-[1024px] bg-sidebar text-on-sidebar flex-col justify-between py-step-6 px-step-4" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col gap-step-6">
+        <div class="flex items-center gap-step-3 px-step-2">
+          <svg width="26" height="26" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <path d="M16 2L18.8 11.2L26 6L20.8 13.2L30 16L20.8 18.8L26 26L18.8 20.8L16 30L13.2 20.8L6 26L11.2 18.8L2 16L11.2 13.2L6 6L13.2 11.2L16 2Z" fill="#A35A44"></path>
+            <circle cx="16" cy="16" r="3.5" fill="#F9F5EE"></circle>
+          </svg>
+          <span class="font-title text-title-md text-on-sidebar tracking-tight" data-design-text-token="title-md">CampusOps</span>
+        </div>
+
+        <nav aria-label="Main navigation" class="flex flex-col gap-step-1">
+          <a href="#" class="flex items-center gap-step-3 px-step-3 py-step-2 rounded text-on-sidebar hover:bg-sidebar-hover transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[19px]" aria-hidden="true">home</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">Dashboard</span>
+          </a>
+          <a href="#" class="flex items-center gap-step-3 px-step-3 py-step-2 rounded text-on-sidebar hover:bg-sidebar-hover transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[19px]" aria-hidden="true">school</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">Students</span>
+          </a>
+          <a href="#" class="flex items-center gap-step-3 px-step-3 py-step-2 rounded text-on-sidebar hover:bg-sidebar-hover transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[19px]" aria-hidden="true">person</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">Faculty</span>
+          </a>
+          <a href="#" class="flex items-center gap-step-3 px-step-3 py-step-2 rounded text-on-sidebar hover:bg-sidebar-hover transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[19px]" aria-hidden="true">domain</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">Departments</span>
+          </a>
+          <a href="#" class="flex items-center gap-step-3 px-step-3 py-step-2 rounded text-on-sidebar hover:bg-sidebar-hover transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[19px]" aria-hidden="true">fact_check</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">Attendance</span>
+          </a>
+          <a href="#" class="flex items-center gap-step-3 px-step-3 py-step-2 rounded text-on-sidebar hover:bg-sidebar-hover transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[19px]" aria-hidden="true">event</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">Events</span>
+          </a>
+          <a href="#" class="flex items-center gap-step-3 px-step-3 py-step-2 rounded text-on-sidebar hover:bg-sidebar-hover transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[19px]" aria-hidden="true">work</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">Placements</span>
+          </a>
+          <a href="#" aria-current="page" class="flex items-center gap-step-3 px-step-3 py-step-2 rounded bg-primary text-on-primary transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[19px]" aria-hidden="true">monitoring</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">Analytics</span>
+          </a>
+          <a href="#" class="flex items-center gap-step-3 px-step-3 py-step-2 rounded text-on-sidebar hover:bg-sidebar-hover transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[19px]" aria-hidden="true">description</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">Reports</span>
+          </a>
+          <a href="#" class="flex items-center gap-step-3 px-step-3 py-step-2 rounded text-on-sidebar hover:bg-sidebar-hover transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[19px]" aria-hidden="true">settings</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">Settings</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="pt-step-4 border-t border-sidebar-hover flex items-center gap-step-3 px-step-2">
+        <div class="w-8 h-8 rounded-full bg-primary text-on-primary flex items-center justify-center font-label text-label-md shrink-0">
+          DA
+        </div>
+        <div class="min-w-0">
+          <p class="font-label text-label-md text-on-sidebar truncate" data-design-text-token="label-md">Demo Admin</p>
+          <p class="font-body text-label-sm text-on-sidebar/80 truncate" data-design-text-token="label-sm">Registrar Office</p>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="flex-1 min-w-0 flex flex-col">
+      <header class="px-step-8 py-step-4 border-b border-border bg-surface flex items-center justify-between gap-step-4">
+        <label data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="with-icon" class="relative flex items-center w-full max-w-xs">
+          <span class="sr-only">Search across campus</span>
+          <span class="material-symbols-outlined text-[18px] text-on-surface-muted absolute left-3 pointer-events-none" aria-hidden="true">search</span>
+          <input type="search" placeholder="Search across campus..." class="w-full rounded bg-surface-subtle border border-form-border pl-10 pr-step-3 py-step-2 font-body text-body-md text-on-surface placeholder:text-on-surface-muted focus:bg-surface-card focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition-colors duration-state-change">
+        </label>
+
+        <div class="flex items-center gap-step-3 shrink-0">
+          <div class="hidden sm:inline-flex items-center gap-step-2 px-step-3 py-step-2 rounded bg-surface-card border border-border font-label text-label-md text-on-surface tabular-nums">
+            <span class="material-symbols-outlined text-[16px] text-on-surface-muted" aria-hidden="true">calendar_today</span>
+            <span data-design-text-token="label-md">Mon, 1 Dec 2026</span>
+          </div>
+          <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Notifications" class="relative inline-flex items-center justify-center w-10 h-10 rounded bg-surface-card text-on-surface border border-border hover:bg-surface-subtle transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">notifications</span>
+            <span class="absolute top-2 right-2 w-2 h-2 rounded-full bg-primary"></span>
+          </button>
+        </div>
+      </header>
+
+      <main class="flex-1 px-step-8 py-step-6 max-w-[1280px] w-full mx-auto flex flex-col gap-step-6">
+        <section class="flex flex-wrap items-end justify-between gap-step-4">
+          <div>
+            <h1 class="font-headline text-headline-lg text-on-surface text-balance" data-design-text-token="headline-lg">Analytics Overview</h1>
+            <p class="font-body text-body-md text-on-surface-muted mt-step-1" data-design-text-token="body-md">Attendance trends and departmental participation records.</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-step-3">
+            <label class="flex items-center gap-step-2">
+              <span class="sr-only">Filter by department</span>
+              <select class="rounded bg-surface-card border border-form-border px-step-3 py-step-2 font-body text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none">
+                <option>All Departments</option>
+                <option>Computer Science (CSE)</option>
+                <option>Electronics &amp; Comm. (ECE)</option>
+                <option>Information Tech (IT)</option>
+                <option>Mechanical (MECH)</option>
+              </select>
+            </label>
+
+            <label class="flex items-center gap-step-2">
+              <span class="sr-only">Select academic period</span>
+              <select class="rounded bg-surface-card border border-form-border px-step-3 py-step-2 font-body text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none">
+                <option selected>This Semester</option>
+                <option>Last Semester</option>
+                <option>Academic Year 2026</option>
+              </select>
+            </label>
+          </div>
+        </section>
+
+        <!-- Attendance Trend by Department Line Chart -->
+        <section data-component-id="chart-line-area" data-component-type="chart" data-component-variant="line-area" class="bg-surface-card border border-border rounded-md p-step-6 shadow-[0_2px_10px_-2px_rgba(48,42,39,0.04)]">
+          <div class="flex flex-wrap items-center justify-between gap-step-4 mb-step-5">
+            <div>
+              <h2 class="font-title text-title-lg text-on-surface" data-design-text-token="title-lg">Attendance Trend by Department</h2>
+              <p class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">Monthly average attendance rate (%) across core academic departments</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-step-4">
+              <span class="inline-flex items-center gap-step-2 font-label text-label-md text-on-surface">
+                <span class="w-2.5 h-2.5 rounded-full bg-chart-olive inline-block"></span>
+                <span data-design-text-token="label-md">CSE</span>
+              </span>
+              <span class="inline-flex items-center gap-step-2 font-label text-label-md text-on-surface">
+                <span class="w-2.5 h-2.5 rounded-full bg-chart-terracotta inline-block"></span>
+                <span data-design-text-token="label-md">ECE</span>
+              </span>
+              <span class="inline-flex items-center gap-step-2 font-label text-label-md text-on-surface">
+                <span class="w-2.5 h-2.5 rounded-full bg-chart-gold inline-block"></span>
+                <span data-design-text-token="label-md">IT</span>
+              </span>
+              <span class="inline-flex items-center gap-step-2 font-label text-label-md text-on-surface">
+                <span class="w-2.5 h-2.5 rounded-full bg-chart-charcoal inline-block"></span>
+                <span data-design-text-token="label-md">MECH</span>
+              </span>
+            </div>
+          </div>
+
+          <svg viewBox="0 0 820 220" class="w-full h-56 overflow-visible" role="img" aria-label="Attendance trend by department line chart">
+            <text x="8" y="28" fill="#6F685F" font-size="12" font-family="DM Sans">100%</text>
+            <line x1="56" y1="24" x2="800" y2="24" stroke="#EAE4DA" stroke-dasharray="3 3"></line>
+            <text x="14" y="76" fill="#6F685F" font-size="12" font-family="DM Sans">90%</text>
+            <line x1="56" y1="72" x2="800" y2="72" stroke="#EAE4DA" stroke-dasharray="3 3"></line>
+            <text x="14" y="124" fill="#6F685F" font-size="12" font-family="DM Sans">80%</text>
+            <line x1="56" y1="120" x2="800" y2="120" stroke="#EAE4DA" stroke-dasharray="3 3"></line>
+            <text x="14" y="172" fill="#6F685F" font-size="12" font-family="DM Sans">70%</text>
+            <line x1="56" y1="168" x2="800" y2="168" stroke="#EAE4DA"></line>
+
+            <!-- CSE (#777D58) -->
+            <path d="M64,78 C190,72 310,60 430,56 C550,52 670,48 788,44" fill="none" stroke="#777D58" stroke-width="2.5"></path>
+            <!-- ECE (#B96E56) -->
+            <path d="M64,92 C190,86 310,82 430,74 C550,68 670,66 788,60" fill="none" stroke="#B96E56" stroke-width="2.2"></path>
+            <!-- IT (#C8A46A) -->
+            <path d="M64,84 C190,90 310,76 430,82 C550,74 670,60 788,54" fill="none" stroke="#C8A46A" stroke-width="2.2"></path>
+            <!-- MECH (#211F1D) -->
+            <path d="M64,108 C190,104 310,98 430,92 C550,88 670,84 788,78" fill="none" stroke="#211F1D" stroke-width="2"></path>
+
+            <text x="64" y="196" text-anchor="middle" fill="#6F685F" font-size="12" font-family="DM Sans">Aug</text>
+            <text x="245" y="196" text-anchor="middle" fill="#6F685F" font-size="12" font-family="DM Sans">Sep</text>
+            <text x="426" y="196" text-anchor="middle" fill="#6F685F" font-size="12" font-family="DM Sans">Oct</text>
+            <text x="607" y="196" text-anchor="middle" fill="#6F685F" font-size="12" font-family="DM Sans">Nov</text>
+            <text x="788" y="196" text-anchor="middle" fill="#6F685F" font-size="12" font-family="DM Sans">Dec</text>
+          </svg>
+        </section>
+
+        <!-- Department Attendance Table -->
+        <section data-component-id="table-standard" data-component-type="table" data-component-variant="standard" class="bg-surface-card border border-border rounded-md overflow-hidden shadow-[0_2px_10px_-2px_rgba(48,42,39,0.04)]">
+          <table class="w-full text-left border-collapse">
+            <thead class="bg-surface-subtle border-b border-border">
+              <tr>
+                <th scope="col" class="px-step-5 py-step-3 font-label text-label-md text-on-surface-muted">Department</th>
+                <th scope="col" class="px-step-5 py-step-3 font-label text-label-md text-on-surface-muted text-right">Students</th>
+                <th scope="col" class="px-step-5 py-step-3 font-label text-label-md text-on-surface-muted text-right">Current Attendance</th>
+                <th scope="col" class="px-step-5 py-step-3 font-label text-label-md text-on-surface-muted text-right">Below 75% Count</th>
+                <th scope="col" class="px-step-5 py-step-3 font-label text-label-md text-on-surface-muted">Status</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-border">
+              <tr class="hover:bg-surface-subtle/50 transition-colors duration-state-change">
+                <td class="px-step-5 py-step-3 font-title text-title-sm text-on-surface">Computer Science (CSE)</td>
+                <td class="px-step-5 py-step-3 font-body text-body-md text-on-surface text-right tabular-nums">1,420</td>
+                <td class="px-step-5 py-step-3 font-body text-body-md text-on-surface text-right tabular-nums">94.8%</td>
+                <td class="px-step-5 py-step-3 font-body text-body-md text-on-surface text-right tabular-nums">38</td>
+                <td class="px-step-5 py-step-3">
+                  <span class="inline-flex items-center px-step-2 py-step-1 rounded bg-success-container text-on-success-container font-label text-label-sm">On Track</span>
+                </td>
+              </tr>
+              <tr class="hover:bg-surface-subtle/50 transition-colors duration-state-change">
+                <td class="px-step-5 py-step-3 font-title text-title-sm text-on-surface">Information Tech (IT)</td>
+                <td class="px-step-5 py-step-3 font-body text-body-md text-on-surface text-right tabular-nums">960</td>
+                <td class="px-step-5 py-step-3 font-body text-body-md text-on-surface text-right tabular-nums">93.1%</td>
+                <td class="px-step-5 py-step-3 font-body text-body-md text-on-surface text-right tabular-nums">29</td>
+                <td class="px-step-5 py-step-3">
+                  <span class="inline-flex items-center px-step-2 py-step-1 rounded bg-success-container text-on-success-container font-label text-label-sm">On Track</span>
+                </td>
+              </tr>
+              <tr class="hover:bg-surface-subtle/50 transition-colors duration-state-change">
+                <td class="px-step-5 py-step-3 font-title text-title-sm text-on-surface">Electronics &amp; Comm. (ECE)</td>
+                <td class="px-step-5 py-step-3 font-body text-body-md text-on-surface text-right tabular-nums">1,180</td>
+                <td class="px-step-5 py-step-3 font-body text-body-md text-on-surface text-right tabular-nums">91.6%</td>
+                <td class="px-step-5 py-step-3 font-body text-body-md text-on-surface text-right tabular-nums">44</td>
+                <td class="px-step-5 py-step-3">
+                  <span class="inline-flex items-center px-step-2 py-step-1 rounded bg-success-container text-on-success-container font-label text-label-sm">On Track</span>
+                </td>
+              </tr>
+              <tr class="hover:bg-surface-subtle/50 transition-colors duration-state-change">
+                <td class="px-step-5 py-step-3 font-title text-title-sm text-on-surface">Mechanical (MECH)</td>
+                <td class="px-step-5 py-step-3 font-body text-body-md text-on-surface text-right tabular-nums">1,302</td>
+                <td class="px-step-5 py-step-3 font-body text-body-md text-on-surface text-right tabular-nums">88.4%</td>
+                <td class="px-step-5 py-step-3 font-body text-body-md text-on-surface text-right tabular-nums">76</td>
+                <td class="px-step-5 py-step-3">
+                  <span class="inline-flex items-center px-step-2 py-step-1 rounded bg-warning-container text-on-warning-container font-label text-label-sm">Review</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+      </main>
+    </div>
+  </div>
+
+
+</body></html>

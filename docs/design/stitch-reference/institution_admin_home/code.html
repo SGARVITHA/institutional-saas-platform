@@ -1,0 +1,443 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Institution Admin Home — CampusOps</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#A35A44',
+        'on-primary': '#F9F5EE',
+        'primary-hover': '#8C4A36',
+        'primary-container': '#FFEDE8',
+        'on-primary-container': '#561F0D',
+        'surface': '#FFFCF7',
+        'on-surface': '#302A27',
+        'on-surface-muted': '#6F685F',
+        'surface-card': '#FFFDF9',
+        'on-surface-card': '#302A27',
+        'surface-subtle': '#F5EFE6',
+        'on-surface-subtle': '#302A27',
+        'sidebar': '#211F1D',
+        'on-sidebar': '#F9F5EE',
+        'sidebar-hover': '#32302E',
+        'border': '#EAE4DA',
+        'form-border': '#8A8277',
+        'tint-terracotta': '#FBF2EC',
+        'tint-olive': '#F3F5EC',
+        'tint-gold': '#FBF6E9',
+        'tint-rose': '#FBF0ED',
+        'chart-olive': '#777D58',
+        'chart-sage': '#A1A38A',
+        'chart-terracotta': '#B96E56',
+        'chart-rose': '#C98D7B',
+        'chart-gold': '#C8A46A',
+        'chart-charcoal': '#211F1D',
+        'success': '#444A29',
+        'on-success': '#FFFFFF',
+        'success-container': '#EFF5C8',
+        'on-success-container': '#191E03',
+        'warning': '#765A27',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FFEED9',
+        'on-warning-container': '#281900',
+        'error': '#93000A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFEDEA',
+        'on-error-container': '#410002',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'step-1': '4px',
+        'step-2': '8px',
+        'step-3': '12px',
+        'step-4': '16px',
+        'step-5': '20px',
+        'step-6': '24px',
+        'step-8': '32px',
+        'step-10': '40px',
+        'step-12': '48px',
+      },
+      fontFamily: {
+        'headline': ['"Cormorant Garamond"', 'sans-serif'],
+        'title': ['"DM Sans"', 'sans-serif'],
+        'metric': ['"DM Sans"', 'sans-serif'],
+        'body': ['"DM Sans"', 'sans-serif'],
+        'label': ['"DM Sans"', 'sans-serif'],
+      },
+      fontSize: {
+        'headline-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', fontWeight: '600' }],
+        'metric-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&amp;family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex bg-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Persistent Compact Charcoal Sidebar -->
+    <aside class="hidden md:flex w-[220px] shrink-0 min-h-[1024px] bg-sidebar text-on-sidebar flex-col justify-between py-step-6 px-step-4" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col gap-step-6">
+        <div class="flex items-center gap-step-3 px-step-2">
+          <svg width="26" height="26" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <path d="M16 2L18.8 11.2L26 6L20.8 13.2L30 16L20.8 18.8L26 26L18.8 20.8L16 30L13.2 20.8L6 26L11.2 18.8L2 16L11.2 13.2L6 6L13.2 11.2L16 2Z" fill="#A35A44"></path>
+            <circle cx="16" cy="16" r="3.5" fill="#F9F5EE"></circle>
+          </svg>
+          <span class="font-title text-title-md text-on-sidebar tracking-tight" data-design-text-token="title-md">CampusOps</span>
+        </div>
+
+        <nav aria-label="Main navigation" class="flex flex-col gap-step-1">
+          <a href="#" aria-current="page" class="flex items-center gap-step-3 px-step-3 py-step-2 rounded bg-primary text-on-primary transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[19px]" aria-hidden="true">home</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">Dashboard</span>
+          </a>
+          <a href="#" class="flex items-center gap-step-3 px-step-3 py-step-2 rounded text-on-sidebar hover:bg-sidebar-hover transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[19px]" aria-hidden="true">school</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">Students</span>
+          </a>
+          <a href="#" class="flex items-center gap-step-3 px-step-3 py-step-2 rounded text-on-sidebar hover:bg-sidebar-hover transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[19px]" aria-hidden="true">person</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">Faculty</span>
+          </a>
+          <a href="#" class="flex items-center gap-step-3 px-step-3 py-step-2 rounded text-on-sidebar hover:bg-sidebar-hover transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[19px]" aria-hidden="true">domain</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">Departments</span>
+          </a>
+          <a href="#" class="flex items-center gap-step-3 px-step-3 py-step-2 rounded text-on-sidebar hover:bg-sidebar-hover transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[19px]" aria-hidden="true">fact_check</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">Attendance</span>
+          </a>
+          <a href="#" class="flex items-center gap-step-3 px-step-3 py-step-2 rounded text-on-sidebar hover:bg-sidebar-hover transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[19px]" aria-hidden="true">event</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">Events</span>
+          </a>
+          <a href="#" class="flex items-center gap-step-3 px-step-3 py-step-2 rounded text-on-sidebar hover:bg-sidebar-hover transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[19px]" aria-hidden="true">work</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">Placements</span>
+          </a>
+          <a href="#" class="flex items-center gap-step-3 px-step-3 py-step-2 rounded text-on-sidebar hover:bg-sidebar-hover transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[19px]" aria-hidden="true">monitoring</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">Analytics</span>
+          </a>
+          <a href="#" class="flex items-center gap-step-3 px-step-3 py-step-2 rounded text-on-sidebar hover:bg-sidebar-hover transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[19px]" aria-hidden="true">description</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">Reports</span>
+          </a>
+          <a href="#" class="flex items-center gap-step-3 px-step-3 py-step-2 rounded text-on-sidebar hover:bg-sidebar-hover transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[19px]" aria-hidden="true">settings</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">Settings</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="pt-step-4 border-t border-sidebar-hover flex items-center gap-step-3 px-step-2">
+        <div class="w-8 h-8 rounded-full bg-primary text-on-primary flex items-center justify-center font-label text-label-md shrink-0">
+          DA
+        </div>
+        <div class="min-w-0">
+          <p class="font-label text-label-md text-on-sidebar truncate" data-design-text-token="label-md">Demo Admin</p>
+          <p class="font-body text-label-sm text-on-sidebar/80 truncate" data-design-text-token="label-sm">Registrar Office</p>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="flex-1 min-w-0 flex flex-col">
+      <!-- Top Bar -->
+      <header class="px-step-8 py-step-4 border-b border-border bg-surface flex items-center justify-between gap-step-4">
+        <label data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="with-icon" class="relative flex items-center w-full max-w-xs">
+          <span class="sr-only">Search across campus</span>
+          <span class="material-symbols-outlined text-[18px] text-on-surface-muted absolute left-3 pointer-events-none" aria-hidden="true">search</span>
+          <input type="search" placeholder="Search across campus..." class="w-full rounded bg-surface-subtle border border-form-border pl-10 pr-step-3 py-step-2 font-body text-body-md text-on-surface placeholder:text-on-surface-muted focus:bg-surface-card focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition-colors duration-state-change">
+        </label>
+
+        <div class="flex items-center gap-step-3 shrink-0">
+          <div class="hidden sm:inline-flex items-center gap-step-2 px-step-3 py-step-2 rounded bg-surface-card border border-border font-label text-label-md text-on-surface tabular-nums">
+            <span class="material-symbols-outlined text-[16px] text-on-surface-muted" aria-hidden="true">calendar_today</span>
+            <span data-design-text-token="label-md">Mon, 1 Dec 2026</span>
+          </div>
+          <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Notifications" class="relative inline-flex items-center justify-center w-10 h-10 rounded bg-surface-card text-on-surface border border-border hover:bg-surface-subtle transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">notifications</span>
+            <span class="absolute top-2 right-2 w-2 h-2 rounded-full bg-primary"></span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Page Content -->
+      <main class="flex-1 px-step-8 py-step-6 max-w-[1280px] w-full mx-auto flex flex-col gap-step-6">
+        <!-- Editorial Greeting -->
+        <section>
+          <h1 class="font-headline text-headline-lg text-on-surface text-balance" data-design-text-token="headline-lg">Good Morning, Demo Admin</h1>
+          <p class="font-body text-body-md text-on-surface-muted mt-step-1" data-design-text-token="body-md">Here is an overview of campus operations for Monday, 1 December 2026.</p>
+        </section>
+
+        <!-- 4 Metric Cards -->
+        <section aria-label="Key institutional metrics" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-step-5 items-stretch">
+          <!-- Total Students -->
+          <article data-component-id="card-metric-terracotta" data-component-type="card" data-component-variant="elevated" class="h-full bg-tint-terracotta border border-border rounded-md p-step-5 shadow-[0_2px_10px_-2px_rgba(48,42,39,0.04)] flex flex-col justify-between gap-step-3">
+            <div class="flex items-center justify-between">
+              <span class="material-symbols-outlined text-[22px] text-primary" aria-hidden="true">groups</span>
+              <span class="font-label text-label-md text-success tabular-nums" data-design-text-token="label-md">+2.5%</span>
+            </div>
+            <div class="flex items-end justify-between gap-step-2">
+              <div>
+                <p class="font-metric text-metric-lg text-on-surface tabular-nums" data-design-text-token="metric-lg">4,862</p>
+                <p class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">Total Students</p>
+              </div>
+              <svg width="72" height="28" viewBox="0 0 72 28" fill="none" aria-hidden="true">
+                <path d="M2 24 C16 20, 26 22, 38 14 C50 6, 58 10, 70 4" stroke="#B96E56" stroke-width="2" stroke-linecap="round"></path>
+              </svg>
+            </div>
+          </article>
+
+          <!-- Faculty Members -->
+          <article data-component-id="card-metric-olive" data-component-type="card" data-component-variant="elevated" class="h-full bg-tint-olive border border-border rounded-md p-step-5 shadow-[0_2px_10px_-2px_rgba(48,42,39,0.04)] flex flex-col justify-between gap-step-3">
+            <div class="flex items-center justify-between">
+              <span class="material-symbols-outlined text-[22px] text-success" aria-hidden="true">school</span>
+              <span class="font-label text-label-md text-success tabular-nums" data-design-text-token="label-md">+1.2%</span>
+            </div>
+            <div class="flex items-end justify-between gap-step-2">
+              <div>
+                <p class="font-metric text-metric-lg text-on-surface tabular-nums" data-design-text-token="metric-lg">342</p>
+                <p class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">Faculty Members</p>
+              </div>
+              <svg width="72" height="28" viewBox="0 0 72 28" fill="none" aria-hidden="true">
+                <path d="M2 22 C18 22, 28 16, 40 15 C52 14, 60 8, 70 6" stroke="#777D58" stroke-width="2" stroke-linecap="round"></path>
+              </svg>
+            </div>
+          </article>
+
+          <!-- Attendance -->
+          <article data-component-id="card-metric-gold" data-component-type="card" data-component-variant="elevated" class="h-full bg-tint-gold border border-border rounded-md p-step-5 shadow-[0_2px_10px_-2px_rgba(48,42,39,0.04)] flex flex-col justify-between gap-step-3">
+            <div class="flex items-center justify-between">
+              <span class="material-symbols-outlined text-[22px] text-warning" aria-hidden="true">event_available</span>
+              <span class="font-label text-label-md text-success tabular-nums" data-design-text-token="label-md">+0.8%</span>
+            </div>
+            <div class="flex items-end justify-between gap-step-2">
+              <div>
+                <p class="font-metric text-metric-lg text-on-surface tabular-nums" data-design-text-token="metric-lg">92.4%</p>
+                <p class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">Attendance</p>
+              </div>
+              <svg width="72" height="28" viewBox="0 0 72 28" fill="none" aria-hidden="true">
+                <path d="M2 20 C16 18, 28 21, 42 13 C54 7, 62 11, 70 7" stroke="#C8A46A" stroke-width="2" stroke-linecap="round"></path>
+              </svg>
+            </div>
+          </article>
+
+          <!-- Placement Rate -->
+          <article data-component-id="card-metric-rose" data-component-type="card" data-component-variant="elevated" class="h-full bg-tint-rose border border-border rounded-md p-step-5 shadow-[0_2px_10px_-2px_rgba(48,42,39,0.04)] flex flex-col justify-between gap-step-3">
+            <div class="flex items-center justify-between">
+              <span class="material-symbols-outlined text-[22px] text-primary" aria-hidden="true">work</span>
+              <span class="font-label text-label-md text-success tabular-nums" data-design-text-token="label-md">+3.1%</span>
+            </div>
+            <div class="flex items-end justify-between gap-step-2">
+              <div>
+                <p class="font-metric text-metric-lg text-on-surface tabular-nums" data-design-text-token="metric-lg">93.1%</p>
+                <p class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">Placement Rate</p>
+              </div>
+              <svg width="72" height="28" viewBox="0 0 72 28" fill="none" aria-hidden="true">
+                <path d="M2 24 C16 19, 28 16, 40 12 C52 8, 60 6, 70 3" stroke="#C98D7B" stroke-width="2" stroke-linecap="round"></path>
+              </svg>
+            </div>
+          </article>
+        </section>
+
+        <!-- Institution Performance Line/Area Chart -->
+        <section data-component-id="chart-line-area" data-component-type="chart" data-component-variant="line-area" class="bg-surface-card border border-border rounded-md p-step-6 shadow-[0_2px_10px_-2px_rgba(48,42,39,0.04)]">
+          <div class="flex flex-wrap items-center justify-between gap-step-4 mb-step-5">
+            <div>
+              <h2 class="font-title text-title-lg text-on-surface" data-design-text-token="title-lg">Institution Performance</h2>
+              <p class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">Monthly academic engagement and attendance index across semesters</p>
+            </div>
+            <div class="flex items-center gap-step-5">
+              <span class="inline-flex items-center gap-step-2 font-label text-label-md text-on-surface">
+                <span class="w-2.5 h-2.5 rounded-full bg-chart-olive inline-block"></span>
+                <span data-design-text-token="label-md">Students</span>
+              </span>
+              <span class="inline-flex items-center gap-step-2 font-label text-label-md text-on-surface">
+                <span class="w-2.5 h-2.5 rounded-full bg-chart-terracotta inline-block"></span>
+                <span data-design-text-token="label-md">Faculty</span>
+              </span>
+            </div>
+          </div>
+
+          <svg viewBox="0 0 820 210" class="w-full h-52 overflow-visible" role="img" aria-label="Institution Performance chart from August to December">
+            <defs>
+              <linearGradient id="instAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#B96E56" stop-opacity="0.22"></stop>
+                <stop offset="100%" stop-color="#B96E56" stop-opacity="0.01"></stop>
+              </linearGradient>
+            </defs>
+            <!-- Y-axis gridlines & labels -->
+            <text x="8" y="28" fill="#6F685F" font-size="12" font-family="DM Sans">15k</text>
+            <line x1="48" y1="24" x2="800" y2="24" stroke="#EAE4DA" stroke-dasharray="3 3"></line>
+            <text x="8" y="76" fill="#6F685F" font-size="12" font-family="DM Sans">10k</text>
+            <line x1="48" y1="72" x2="800" y2="72" stroke="#EAE4DA" stroke-dasharray="3 3"></line>
+            <text x="14" y="124" fill="#6F685F" font-size="12" font-family="DM Sans">5k</text>
+            <line x1="48" y1="120" x2="800" y2="120" stroke="#EAE4DA" stroke-dasharray="3 3"></line>
+            <text x="14" y="172" fill="#6F685F" font-size="12" font-family="DM Sans">0k</text>
+            <line x1="48" y1="168" x2="800" y2="168" stroke="#EAE4DA"></line>
+
+            <!-- Area & Lines -->
+            <path d="M56,112 C180,82 280,68 420,76 C560,84 680,58 788,48 L788,168 L56,168 Z" fill="url(#instAreaGrad)"></path>
+            <path d="M56,112 C180,82 280,68 420,76 C560,84 680,58 788,48" fill="none" stroke="#777D58" stroke-width="2.5"></path>
+            <path d="M56,128 C180,104 280,106 420,94 C560,84 680,74 788,68" fill="none" stroke="#B96E56" stroke-width="2"></path>
+
+            <!-- Data points -->
+            <circle cx="56" cy="112" r="4" fill="#777D58"></circle>
+            <circle cx="238" cy="78" r="4" fill="#777D58"></circle>
+            <circle cx="420" cy="76" r="4" fill="#777D58"></circle>
+            <circle cx="604" cy="64" r="4" fill="#777D58"></circle>
+            <circle cx="788" cy="48" r="5" fill="#211F1D" stroke="#FFFDF9" stroke-width="2"></circle>
+
+            <!-- Peak Callout -->
+            <rect x="742" y="14" width="52" height="24" rx="6" fill="#211F1D"></rect>
+            <text x="768" y="30" text-anchor="middle" fill="#F9F5EE" font-size="12" font-weight="600" font-family="DM Sans">12.8k</text>
+
+            <!-- X-axis labels -->
+            <text x="56" y="192" text-anchor="middle" fill="#6F685F" font-size="12" font-family="DM Sans">Aug</text>
+            <text x="238" y="192" text-anchor="middle" fill="#6F685F" font-size="12" font-family="DM Sans">Sep</text>
+            <text x="420" y="192" text-anchor="middle" fill="#6F685F" font-size="12" font-family="DM Sans">Oct</text>
+            <text x="604" y="192" text-anchor="middle" fill="#6F685F" font-size="12" font-family="DM Sans">Nov</text>
+            <text x="788" y="192" text-anchor="middle" fill="#6F685F" font-size="12" font-family="DM Sans">Dec</text>
+          </svg>
+        </section>
+
+        <!-- Bottom Row: Upcoming Events & Recent Activity -->
+        <section class="grid grid-cols-1 lg:grid-cols-2 gap-step-6 items-stretch">
+          <!-- Upcoming Events -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-surface-card border border-border rounded-md p-step-6 shadow-[0_2px_10px_-2px_rgba(48,42,39,0.04)] flex flex-col gap-step-4">
+            <header class="flex items-center justify-between">
+              <h2 class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Upcoming Events</h2>
+              <a href="#" class="font-label text-label-md text-primary hover:underline" data-design-text-token="label-md">View All</a>
+            </header>
+            <div class="flex flex-col divide-y divide-border">
+              <div class="flex items-center gap-step-4 py-step-3 first:pt-0">
+                <div class="w-12 h-12 rounded bg-surface-subtle border border-border flex flex-col items-center justify-center shrink-0 tabular-nums">
+                  <span class="font-title text-title-sm text-on-surface leading-none" data-design-text-token="title-sm">03</span>
+                  <span class="font-label text-label-sm text-on-surface-muted" data-design-text-token="label-sm">Dec</span>
+                </div>
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrCIvHU-X3nbv2diLKPJSIPHJfAJUFJVZWeV6SdhJUdQk7g6UcCXmiNIZN8_BkgCEBVymS64jznw8Md6_I2bp2NRlvou2CuKIY-7rbbuUPbYbILMsNiyx2TB6WISkUqSSbYUXp3H6gYQ7TQjrqSMizGdEkYyqXIbFKda0aJ3Qgm6zst0yA7Pgb8cP3VxSeAghqZSaWhMftqNpxoLM9r2VhShKM9IScHOrIxS_6kGGq_IP8xKDlTySlq_Pw" alt="TechNova 2026 auditorium" class="w-12 h-12 rounded object-cover shrink-0 border border-border">
+                <div class="min-w-0 flex-1">
+                  <p class="font-title text-title-sm text-on-surface truncate" data-design-text-token="title-sm">TechNova 2026 — Inter-College Hackathon</p>
+                  <p class="font-body text-body-sm text-on-surface-muted tabular-nums" data-design-text-token="body-sm">09:00 AM · Main Auditorium</p>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-step-4 py-step-3">
+                <div class="w-12 h-12 rounded bg-surface-subtle border border-border flex flex-col items-center justify-center shrink-0 tabular-nums">
+                  <span class="font-title text-title-sm text-on-surface leading-none" data-design-text-token="title-sm">10</span>
+                  <span class="font-label text-label-sm text-on-surface-muted" data-design-text-token="label-sm">Dec</span>
+                </div>
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrC5TnPPs6-aGtaDxGrKz1SdqQpMasNzSq7K88Gz1STPPG4063wvEMQltbk3GTtNzZXt-OOdcGoklikU-iv8nkblTeEVCbRbH2edNlujrBpa8owm555SCG7JPOLNJRnFoYzErXkCpf3YeP86axCVKqSKJxExeQ2m38MiQaB_kRNbXyVm-A5TOYfh7UXh1UxKg3OfYr1W19sXmSpL3HCs-eU5INl7LR4OHFHTrrV0EPEq33psSh-wX2O3" alt="Artistry 26 courtyard" class="w-12 h-12 rounded object-cover shrink-0 border border-border">
+                <div class="min-w-0 flex-1">
+                  <p class="font-title text-title-sm text-on-surface truncate" data-design-text-token="title-sm">Artistry &#39;26 — Annual Cultural Showcase</p>
+                  <p class="font-body text-body-sm text-on-surface-muted tabular-nums" data-design-text-token="body-sm">04:30 PM · Central Courtyard</p>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-step-4 py-step-3 last:pb-0">
+                <div class="w-12 h-12 rounded bg-surface-subtle border border-border flex flex-col items-center justify-center shrink-0 tabular-nums">
+                  <span class="font-title text-title-sm text-on-surface leading-none" data-design-text-token="title-sm">15</span>
+                  <span class="font-label text-label-sm text-on-surface-muted" data-design-text-token="label-sm">Dec</span>
+                </div>
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrCbQrZXJfl5gIybjhYCW64nUv6Qdx_XwX7-bcFvIvTEBsnoB9YuyEHwg6tkOZa6KY6eo-4tTuMHRg3qx03sHN7XLUiSzcYbXAasWPVHhjzQX_uhtHewCcjIuXm7AXCnKKEHU3xMOO1S8-_IJQQXzfEpPPJG_tJAnYfawxiPPqspasL3CD2XHzeQKdUGzkwFECOSn_n0aqn__JYG5grZG_fxi2C0wGRo3CdwfIEJbH4DyQVlfbIv" alt="Sports Fiesta athletic track" class="w-12 h-12 rounded object-cover shrink-0 border border-border">
+                <div class="min-w-0 flex-1">
+                  <p class="font-title text-title-sm text-on-surface truncate" data-design-text-token="title-sm">Sports Fiesta — Collegiate Athletics Meet</p>
+                  <p class="font-body text-body-sm text-on-surface-muted tabular-nums" data-design-text-token="body-sm">08:00 AM · Athletic Pavilion</p>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <!-- Recent Activity -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-surface-card border border-border rounded-md p-step-6 shadow-[0_2px_10px_-2px_rgba(48,42,39,0.04)] flex flex-col gap-step-4">
+            <header class="flex items-center justify-between">
+              <h2 class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Recent Activity</h2>
+              <a href="#" class="font-label text-label-md text-primary hover:underline" data-design-text-token="label-md">View All</a>
+            </header>
+            <div class="flex flex-col divide-y divide-border">
+              <div class="flex items-start gap-step-3 py-step-3 first:pt-0">
+                <span class="w-9 h-9 rounded bg-surface-subtle border border-border flex items-center justify-center shrink-0 text-on-surface">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">work</span>
+                </span>
+                <div class="min-w-0 flex-1">
+                  <p class="font-body text-body-md text-on-surface" data-design-text-token="body-md">Placement drive scheduled by Meridian Systems</p>
+                  <p class="font-body text-body-sm text-on-surface-muted tabular-nums" data-design-text-token="body-sm">2 mins ago · Placement Cell</p>
+                </div>
+              </div>
+
+              <div class="flex items-start gap-step-3 py-step-3">
+                <span class="w-9 h-9 rounded bg-surface-subtle border border-border flex items-center justify-center shrink-0 text-on-surface">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">fact_check</span>
+                </span>
+                <div class="min-w-0 flex-1">
+                  <p class="font-body text-body-md text-on-surface" data-design-text-token="body-md">Semester attendance register verified for CSE</p>
+                  <p class="font-body text-body-sm text-on-surface-muted tabular-nums" data-design-text-token="body-sm">24 mins ago · Academic Office</p>
+                </div>
+              </div>
+
+              <div class="flex items-start gap-step-3 py-step-3">
+                <span class="w-9 h-9 rounded bg-surface-subtle border border-border flex items-center justify-center shrink-0 text-on-surface">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">person_check</span>
+                </span>
+                <div class="min-w-0 flex-1">
+                  <p class="font-body text-body-md text-on-surface" data-design-text-token="body-md">Faculty leave request approved for Demo Faculty</p>
+                  <p class="font-body text-body-sm text-on-surface-muted tabular-nums" data-design-text-token="body-sm">1 hour ago · Dean&#39;s Desk</p>
+                </div>
+              </div>
+
+              <div class="flex items-start gap-step-3 py-step-3 last:pb-0">
+                <span class="w-9 h-9 rounded bg-surface-subtle border border-border flex items-center justify-center shrink-0 text-on-surface">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">event</span>
+                </span>
+                <div class="min-w-0 flex-1">
+                  <p class="font-body text-body-md text-on-surface" data-design-text-token="body-md">Sports Fiesta team registration opened</p>
+                  <p class="font-body text-body-sm text-on-surface-muted tabular-nums" data-design-text-token="body-sm">3 hours ago · Student Affairs</p>
+                </div>
+              </div>
+            </div>
+          </article>
+        </section>
+      </main>
+    </div>
+  </div>
+
+
+</body></html>
