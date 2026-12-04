@@ -1,6 +1,7 @@
 import type { UserRole } from '../../shared/types';
 
 export const VALID_USER_ROLES: ReadonlySet<UserRole> = new Set<UserRole>([
+  'platform_admin',
   'institution_admin',
   'hod',
   'faculty',

@@ -16,6 +16,15 @@ import type {
 export const CURRENT_DATE_LABEL = 'Mon, 1 Dec 2026';
 
 export const ROLE_META: Record<UserRole, RoleMeta> = {
+  platform_admin: {
+    id: 'platform_admin',
+    label: 'Platform Admin',
+    userName: 'Platform Admin',
+    userSubtitle: 'CampusOps Core',
+    initials: 'PA',
+    greetingTitle: 'Platform Admin',
+    greetingSubtitle: 'Manage institutions and access requests',
+  },
   institution_admin: {
     id: 'institution_admin',
     label: 'Institution Admin',
@@ -77,6 +86,7 @@ const ADMIN_NAV: NavItem[] = [
 ];
 
 export const ROLE_NAV_ITEMS: Record<UserRole, NavItem[]> = {
+  platform_admin: [{ id: 'platform', label: 'Platform Admin', href: '/platform', icon: 'dashboard' }],
   institution_admin: ADMIN_NAV,
   hod: ADMIN_NAV,
   placement_officer: ADMIN_NAV.map((item) =>

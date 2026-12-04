@@ -31,6 +31,7 @@ export interface RoleNavItem {
 }
 
 export const ROLE_HOME_PATH: Record<UserRole, string> = {
+  platform_admin: '/platform',
   institution_admin: '/admin',
   hod: '/hod',
   faculty: '/faculty',
@@ -39,6 +40,14 @@ export const ROLE_HOME_PATH: Record<UserRole, string> = {
 };
 
 export const NAV_ITEMS: RoleNavItem[] = [
+  {
+    id: 'platform-home',
+    label: 'Platform Admin',
+    href: '/platform',
+    icon: 'home',
+    roles: ['platform_admin'],
+    implemented: true,
+  },
   {
     id: 'admin-home',
     label: 'Home',
@@ -53,6 +62,7 @@ export const NAV_ITEMS: RoleNavItem[] = [
     href: '/admin/people',
     icon: 'people',
     roles: ['institution_admin'],
+    implemented: true,
   },
   {
     id: 'admin-academic',

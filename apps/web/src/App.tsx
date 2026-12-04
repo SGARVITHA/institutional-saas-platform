@@ -6,9 +6,13 @@ import { ForgotPasswordPage } from './modules/auth/ForgotPasswordPage';
 import { LoginPage } from './modules/auth/LoginPage';
 import { ResetPasswordPage } from './modules/auth/ResetPasswordPage';
 import { RouteGuard } from './modules/auth/RouteGuard';
+import { PlatformAdminPage } from './modules/admin/PlatformAdminPage';
 import { DashboardPage } from './modules/dashboard/DashboardPage';
 import { ForbiddenPage } from './modules/dashboard/ForbiddenPage';
 import { DesignPage } from './modules/design/DesignPage';
+import { RequestAccessPage } from './modules/marketing/RequestAccessPage';
+import { CsvImportPage } from './modules/people/CsvImportPage';
+import { PeoplePage } from './modules/people/PeoplePage';
 import { AppShell } from './shared/components/AppShell';
 import { ROLE_HOME_PATH } from './shared/navigation';
 import type { UserRole } from './shared/types';
@@ -39,10 +43,34 @@ function AuthenticatedShell() {
       <Routes>
         <Route path="/" element={<Navigate to={ROLE_HOME_PATH[role]} replace />} />
         <Route
+          path="/platform"
+          element={
+            <RoleRoute allowedRole="platform_admin">
+              <PlatformAdminPage />
+            </RoleRoute>
+          }
+        />
+        <Route
           path="/admin"
           element={
             <RoleRoute allowedRole="institution_admin">
               <DashboardPage userRole="institution_admin" />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/admin/people"
+          element={
+            <RoleRoute allowedRole="institution_admin">
+              <PeoplePage />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/admin/people/import"
+          element={
+            <RoleRoute allowedRole="institution_admin">
+              <CsvImportPage />
             </RoleRoute>
           }
         />
@@ -90,6 +118,7 @@ export function App() {
     <AuthProvider>
       <BrowserRouter>
         <Routes>
+          <Route path="/request-access" element={<RequestAccessPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/claim" element={<ClaimPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />

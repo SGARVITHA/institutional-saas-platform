@@ -1,4 +1,5 @@
 export type UserRole =
+  | 'platform_admin'
   | 'institution_admin'
   | 'hod'
   | 'faculty'

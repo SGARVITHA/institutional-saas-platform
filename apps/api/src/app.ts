@@ -5,6 +5,12 @@ import { createAuthMiddleware } from './core/auth.js';
 import type { ApiEnv } from './core/env.js';
 import { ApiError, errorHandler } from './core/errors.js';
 import { requireRole } from './core/requireRole.js';
+import { getAdminClient } from './modules/admin/adminClient.js';
+import { createAdminRouter } from './modules/admin/admin.routes.js';
+import { ConsoleEmailProvider } from './modules/people/emailProvider.js';
+import { createPeopleRouter } from './modules/people/people.routes.js';
+import { createPublicRouter } from './modules/public/public.routes.js';
+import { SupabaseRateLimiter } from './modules/public/rateLimiter.js';
 
 export function createApp(env: ApiEnv) {
   const app = express();
@@ -65,6 +71,10 @@ export function createApp(env: ApiEnv) {
       res.json({ data: { ok: true } });
     }
   );
+
+  app.use('/api/public', createPublicRouter(new SupabaseRateLimiter(getAdminClient)));
+  app.use('/api/admin', requireAuth, createAdminRouter(env.WEB_URL));
+  app.use('/api/people', requireAuth, createPeopleRouter(new ConsoleEmailProvider()));
 
   app.use((_req, _res, next) => {
     next(new ApiError(404, 'NOT_FOUND', 'Endpoint not found.'));

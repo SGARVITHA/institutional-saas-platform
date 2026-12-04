@@ -77,7 +77,9 @@ export function createAuthMiddleware(supabaseUrl: string, anonKey: string) {
             ? data.user.app_metadata.user_role
             : '';
 
-      if (!tenantId || !role) {
+      const needsTenant = role !== 'platform_admin';
+
+      if (!role || (needsTenant && !tenantId)) {
         throw new ApiError(
           403,
           'MISSING_CLAIMS',
@@ -85,11 +87,37 @@ export function createAuthMiddleware(supabaseUrl: string, anonKey: string) {
         );
       }
 
+      const userClient = createUserClient(supabaseUrl, anonKey, token);
+
+      let effectiveRole = role as AppRole;
+
+      if (role !== 'platform_admin') {
+        const { data: membership, error: membershipError } = await userClient
+          .from('memberships')
+          .select('status, role')
+          .eq('user_id', data.user.id)
+          .eq('tenant_id', tenantId)
+          .is('deleted_at', null)
+          .maybeSingle();
+
+        if (membershipError) {
+          throw membershipError;
+        }
+        if (!membership || membership.status !== 'active') {
+          throw new ApiError(
+            403,
+            'MEMBERSHIP_INACTIVE',
+            'Your institution membership is inactive or suspended.'
+          );
+        }
+        effectiveRole = membership.role as AppRole;
+      }
+
       req.ctx = {
         userId: data.user.id,
         tenantId,
-        role: role as AppRole,
-        userClient: createUserClient(supabaseUrl, anonKey, token),
+        role: effectiveRole,
+        userClient,
       };
 
       next();

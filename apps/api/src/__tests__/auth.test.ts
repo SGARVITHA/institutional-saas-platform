@@ -30,6 +30,7 @@ const TEST_ENV = {
   PORT: 3001,
   SUPABASE_URL: 'https://example.supabase.co',
   SUPABASE_ANON_KEY: 'test-anon-key',
+  SUPABASE_SERVICE_ROLE_KEY: 'test-service-role-key',
   WEB_URL: 'http://localhost:5173',
 };
 
@@ -88,6 +89,20 @@ describe('API Auth & Role Guard', () => {
       data: { user: { id: 'student-1', app_metadata: {} } },
       error: null,
     });
+    mockFrom.mockImplementation(() => ({
+      select: () => ({
+        eq: () => ({
+          eq: () => ({
+            is: () => ({
+              maybeSingle: async () => ({
+                data: { status: 'active', role: 'student' },
+                error: null,
+              }),
+            }),
+          }),
+        }),
+      }),
+    }));
 
     const res = await request(app)
       .get('/api/admin/ping')
@@ -107,6 +122,20 @@ describe('API Auth & Role Guard', () => {
       data: { user: { id: 'admin-1', app_metadata: {} } },
       error: null,
     });
+    mockFrom.mockImplementation(() => ({
+      select: () => ({
+        eq: () => ({
+          eq: () => ({
+            is: () => ({
+              maybeSingle: async () => ({
+                data: { status: 'active', role: 'institution_admin' },
+                error: null,
+              }),
+            }),
+          }),
+        }),
+      }),
+    }));
 
     const res = await request(app)
       .get('/api/admin/ping')
@@ -126,10 +155,80 @@ describe('API Auth & Role Guard', () => {
       data: { user: { id: 'user-1', app_metadata: {} } },
       error: null,
     });
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'memberships') {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({
+                is: () => ({
+                  maybeSingle: async () => ({
+                    data: { status: 'active', role: 'student' },
+                    error: null,
+                  }),
+                }),
+              }),
+            }),
+          }),
+        };
+      }
+      return {
+        select: () => ({
+          eq: () => ({
+            single: async () => ({
+              data: null,
+              error: { code: '42501', message: 'permission denied' },
+            }),
+          }),
+        }),
+      };
+    });
+
+    const res = await request(app)
+      .get('/api/me')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('FORBIDDEN');
+  });
+
+  it('accepts a valid platform_admin JWT without tenant_id in requireAuth', async () => {
+    const token = makeJwt({
+      sub: 'plat-1',
+      user_role: 'platform_admin',
+    });
+    mockGetUser.mockResolvedValueOnce({
+      data: { user: { id: 'plat-1', app_metadata: {} } },
+      error: null,
+    });
+
+    const res = await request(app)
+      .get('/api/admin/ping')
+      .set('Authorization', `Bearer ${token}`);
+
+    // requireAuth passes (sets req.ctx.role = 'platform_admin'), then requireRole('institution_admin') returns 403 FORBIDDEN (not 403 MISSING_CLAIMS)
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('FORBIDDEN');
+  });
+
+  it('rejects an institution user with inactive membership with 403 MEMBERSHIP_INACTIVE', async () => {
+    const token = makeJwt({
+      sub: 'user-2',
+      tenant_id: 'tenant-1',
+      user_role: 'student',
+    });
+    mockGetUser.mockResolvedValueOnce({
+      data: { user: { id: 'user-2', app_metadata: {} } },
+      error: null,
+    });
     mockFrom.mockImplementation(() => ({
       select: () => ({
         eq: () => ({
-          single: async () => ({ data: null, error: { code: '42501', message: 'permission denied' } }),
+          eq: () => ({
+            is: () => ({
+              maybeSingle: async () => ({ data: { status: 'suspended' }, error: null }),
+            }),
+          }),
         }),
       }),
     }));
@@ -139,6 +238,6 @@ describe('API Auth & Role Guard', () => {
       .set('Authorization', `Bearer ${token}`);
 
     expect(res.status).toBe(403);
-    expect(res.body.error.code).toBe('FORBIDDEN');
+    expect(res.body.error.code).toBe('MEMBERSHIP_INACTIVE');
   });
 });

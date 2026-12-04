@@ -32,7 +32,10 @@ export function RouteGuard({ children }: { children: ReactNode }) {
     return <Navigate to="/login" replace />;
   }
 
-  if (!tenantId || !isValidUserRole(role)) {
+  const hasValidRole = isValidUserRole(role);
+  const needsTenant = role !== 'platform_admin';
+
+  if (!hasValidRole || (needsTenant && !tenantId)) {
     if (hasPendingInviteToken()) {
       return <Navigate to={`/claim${window.location.hash}`} replace />;
     }
