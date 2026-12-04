@@ -1,6 +1,8 @@
+import { useEffect, useState } from 'react';
 import { cn } from '../utils/cn';
 
 export interface AvatarProps {
+  src?: string | null;
   initials: string;
   name?: string;
   size?: 'sm' | 'md' | 'lg';
@@ -21,12 +23,35 @@ const TONE_CLASSES = {
 };
 
 export function Avatar({
+  src,
   initials,
   name,
   size = 'md',
   tone = 'terracotta',
   className,
 }: AvatarProps) {
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [src]);
+
+  if (src && !imgError) {
+    return (
+      <img
+        src={src}
+        alt={name ?? initials}
+        referrerPolicy="no-referrer"
+        onError={() => setImgError(true)}
+        className={cn(
+          'rounded-full object-cover shrink-0 select-none border border-border',
+          SIZE_CLASSES[size],
+          className
+        )}
+      />
+    );
+  }
+
   return (
     <span
       role="img"

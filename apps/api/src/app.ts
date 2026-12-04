@@ -14,6 +14,7 @@ import { SupabaseRateLimiter } from './modules/public/rateLimiter.js';
 
 export function createApp(env: ApiEnv) {
   const app = express();
+  app.set('trust proxy', 1);
   const requireAuth = createAuthMiddleware(env.SUPABASE_URL, env.SUPABASE_ANON_KEY);
 
   app.use(cors({ origin: env.WEB_URL, credentials: true }));

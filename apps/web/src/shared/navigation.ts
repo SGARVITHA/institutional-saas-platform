@@ -203,7 +203,7 @@ export const NAV_ITEMS: RoleNavItem[] = [
   {
     id: 'student-profile',
     label: 'Profile',
-    href: '/student/profile',
+    href: '/profile',
     icon: 'profile',
     roles: ['student'],
   },

@@ -12,6 +12,7 @@ import {
   GraduationCap,
   LayoutDashboard,
   Layers,
+  LogOut,
   Palette,
   Settings,
   Sparkles,
@@ -19,7 +20,10 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { Link, useLocation } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../../modules/auth/AuthProvider';
+import type { ProfileData } from '../../modules/profile/useProfile';
 import { ROLE_HOME_PATH, type NavIconName, type RoleNavItem } from '../navigation';
 import type { RoleMeta } from '../types';
 import { cn } from '../utils/cn';
@@ -28,6 +32,7 @@ import { Avatar } from './Avatar';
 export interface SidebarProps {
   navItems: RoleNavItem[];
   roleMeta: RoleMeta;
+  profile: ProfileData;
   collapsed: boolean;
   onToggleCollapse: () => void;
   mobileOpen: boolean;
@@ -75,14 +80,34 @@ function NavIcon({ icon, className }: { icon: NavIconName; className?: string })
 export function Sidebar({
   navItems,
   roleMeta,
+  profile,
   collapsed,
   onToggleCollapse,
   mobileOpen,
   onCloseMobile,
 }: SidebarProps) {
   const location = useLocation();
+  const navigate = useNavigate();
+  const { signOut } = useAuth();
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState<string | null>(null);
   const isDesignPage = location.pathname === '/design';
   const homePath = ROLE_HOME_PATH[roleMeta.id];
+
+  const handleLogout = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
+    setSignOutError(null);
+    try {
+      await signOut();
+      onCloseMobile();
+      navigate('/', { replace: true });
+    } catch (err) {
+      setSignOutError(err instanceof Error ? err.message : 'Unable to sign out.');
+    } finally {
+      setSigningOut(false);
+    }
+  };
 
   const navContent = (isMobile: boolean) => {
     const isCompact = !isMobile && collapsed;
@@ -202,19 +227,52 @@ export function Sidebar({
           </div>
         </nav>
 
-        <div
-          className={cn(
-            'p-3 border-t border-ink-800 flex items-center gap-3 shrink-0',
-            isCompact && 'justify-center'
+        <div className="p-3 border-t border-ink-800 space-y-2 shrink-0">
+          {signOutError && !isCompact && (
+            <p className="text-[11px] text-[#FFEDEA] bg-[#93000A] px-2.5 py-1.5 rounded-(--radius-control)">
+              {signOutError}
+            </p>
           )}
-        >
-          <Avatar initials={roleMeta.initials} name={roleMeta.userName} size="sm" tone="terracotta" />
-          {!isCompact && (
-            <div className="min-w-0">
-              <p className="text-[13px] font-medium text-nav-text truncate">{roleMeta.userName}</p>
-              <p className="text-[11px] text-nav-muted truncate">{roleMeta.userSubtitle}</p>
-            </div>
-          )}
+
+          <Link
+            to="/profile"
+            onClick={onCloseMobile}
+            title={isCompact ? `${profile.fullName} (${profile.roleLabel})` : undefined}
+            className={cn(
+              'flex items-center gap-3 p-1.5 -mx-1.5 rounded-(--radius-control) hover:bg-ink-800 transition-colors',
+              isCompact && 'justify-center mx-0'
+            )}
+          >
+            <Avatar
+              src={profile.avatarUrl}
+              initials={profile.initials}
+              name={profile.fullName}
+              size="sm"
+              tone="terracotta"
+            />
+            {!isCompact && (
+              <div className="min-w-0">
+                <p className="text-[13px] font-medium text-nav-text truncate">{profile.fullName}</p>
+                <p className="text-[11px] text-nav-muted truncate">
+                  {profile.email || profile.roleLabel}
+                </p>
+              </div>
+            )}
+          </Link>
+
+          <button
+            type="button"
+            onClick={() => void handleLogout()}
+            disabled={signingOut}
+            title={isCompact ? 'Log out' : undefined}
+            className={cn(
+              'w-full flex items-center gap-3 px-2.5 py-2 rounded-(--radius-control) text-[13px] font-medium text-nav-muted hover:text-nav-text hover:bg-ink-800 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed',
+              isCompact && 'justify-center px-2'
+            )}
+          >
+            <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {!isCompact && <span>{signingOut ? 'Logging out...' : 'Log out'}</span>}
+          </button>
         </div>
       </div>
     );

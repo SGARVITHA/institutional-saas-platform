@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { useProfile } from '../../modules/profile/useProfile';
 import { ROLE_META } from '../fakeData';
 import { getNavForRole } from '../navigation';
 import type { UserRole } from '../types';
@@ -17,12 +18,14 @@ export function AppShell({ role, children }: AppShellProps) {
 
   const roleMeta = ROLE_META[role];
   const navItems = getNavForRole(role);
+  const { profile } = useProfile();
 
   return (
     <div className="h-dvh flex bg-bg text-text overflow-hidden">
       <Sidebar
         navItems={navItems}
         roleMeta={roleMeta}
+        profile={profile}
         collapsed={collapsed}
         onToggleCollapse={() => setCollapsed((prev) => !prev)}
         mobileOpen={mobileOpen}

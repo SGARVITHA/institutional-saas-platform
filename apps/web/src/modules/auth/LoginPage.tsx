@@ -5,20 +5,21 @@ import { Card } from '../../shared/components/Card';
 import { FormField } from '../../shared/components/FormField';
 import { TextInput } from '../../shared/components/TextInput';
 import { Toast } from '../../shared/components/Toast';
+import { ROLE_HOME_PATH } from '../../shared/navigation';
 import { useAuth } from './AuthProvider';
 import { supabase } from './supabase';
 
 export function LoginPage() {
   const navigate = useNavigate();
-  const { session, loading: authLoading } = useAuth();
+  const { session, role, loading: authLoading } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
 
-  if (!authLoading && session) {
-    return <Navigate to="/" replace />;
+  if (!authLoading && session && role && ROLE_HOME_PATH[role]) {
+    return <Navigate to={ROLE_HOME_PATH[role]} replace />;
   }
 
   const handleGoogleSignIn = async () => {

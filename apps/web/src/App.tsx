@@ -10,10 +10,13 @@ import { PlatformAdminPage } from './modules/admin/PlatformAdminPage';
 import { DashboardPage } from './modules/dashboard/DashboardPage';
 import { ForbiddenPage } from './modules/dashboard/ForbiddenPage';
 import { DesignPage } from './modules/design/DesignPage';
+import { LandingPage } from './modules/marketing/LandingPage';
 import { RequestAccessPage } from './modules/marketing/RequestAccessPage';
 import { CsvImportPage } from './modules/people/CsvImportPage';
 import { PeoplePage } from './modules/people/PeoplePage';
+import { ProfilePage } from './modules/profile/ProfilePage';
 import { AppShell } from './shared/components/AppShell';
+import { Skeleton } from './shared/components/Skeleton';
 import { ROLE_HOME_PATH } from './shared/navigation';
 import type { UserRole } from './shared/types';
 
@@ -106,6 +109,7 @@ function AuthenticatedShell() {
             </RoleRoute>
           }
         />
+        <Route path="/profile" element={<ProfilePage />} />
         <Route path="/design" element={<DesignPage />} />
         <Route path="*" element={<Navigate to={ROLE_HOME_PATH[role]} replace />} />
       </Routes>
@@ -113,11 +117,37 @@ function AuthenticatedShell() {
   );
 }
 
+function PublicHomeRoute() {
+  const { session, role, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-bg flex items-center justify-center p-6">
+        <div className="w-full max-w-md space-y-3">
+          <Skeleton className="h-8 w-48" />
+          <Skeleton className="h-32 w-full" />
+        </div>
+      </div>
+    );
+  }
+
+  if (!session) {
+    return <LandingPage />;
+  }
+
+  if (role && ROLE_HOME_PATH[role]) {
+    return <Navigate to={ROLE_HOME_PATH[role]} replace />;
+  }
+
+  return <LandingPage />;
+}
+
 export function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
         <Routes>
+          <Route path="/" element={<PublicHomeRoute />} />
           <Route path="/request-access" element={<RequestAccessPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/claim" element={<ClaimPage />} />
