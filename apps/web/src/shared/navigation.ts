@@ -65,6 +65,14 @@ export const NAV_ITEMS: RoleNavItem[] = [
     implemented: true,
   },
   {
+    id: 'admin-clubs',
+    label: 'Clubs',
+    href: '/admin/clubs',
+    icon: 'clubs',
+    roles: ['institution_admin'],
+    implemented: true,
+  },
+  {
     id: 'admin-academic',
     label: 'Academic Structure',
     href: '/admin/academic',
@@ -120,6 +128,7 @@ export const NAV_ITEMS: RoleNavItem[] = [
     href: '/hod/students',
     icon: 'students',
     roles: ['hod'],
+    implemented: true,
   },
   {
     id: 'hod-analytics',
@@ -165,6 +174,14 @@ export const NAV_ITEMS: RoleNavItem[] = [
     roles: ['faculty'],
   },
   {
+    id: 'faculty-clubs',
+    label: 'Clubs',
+    href: '/faculty/clubs',
+    icon: 'clubs',
+    roles: ['faculty'],
+    implemented: true,
+  },
+  {
     id: 'student-home',
     label: 'Home',
     href: '/student',
@@ -192,6 +209,7 @@ export const NAV_ITEMS: RoleNavItem[] = [
     href: '/student/clubs',
     icon: 'clubs',
     roles: ['student'],
+    implemented: true,
   },
   {
     id: 'student-placements',

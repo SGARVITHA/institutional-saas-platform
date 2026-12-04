@@ -6,6 +6,7 @@ describe('Role navigation table', () => {
     expect(getNavForRole('institution_admin').map((i) => i.label)).toEqual([
       'Home',
       'People',
+      'Clubs',
       'Academic Structure',
       'Modules',
       'Analytics',
@@ -30,6 +31,7 @@ describe('Role navigation table', () => {
       'Attendance',
       'Leave',
       'Events',
+      'Clubs',
     ]);
   });
 

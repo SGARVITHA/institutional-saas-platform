@@ -11,6 +11,12 @@ import { ConsoleEmailProvider } from './modules/people/emailProvider.js';
 import { createPeopleRouter } from './modules/people/people.routes.js';
 import { createPublicRouter } from './modules/public/public.routes.js';
 import { SupabaseRateLimiter } from './modules/public/rateLimiter.js';
+import {
+  createActivityLogRouter,
+  createAssignedActivitiesRouter,
+  createClubMembershipsRouter,
+  createClubsRouter,
+} from './modules/student-activities/studentActivities.routes.js';
 
 export function createApp(env: ApiEnv) {
   const app = express();
@@ -76,6 +82,10 @@ export function createApp(env: ApiEnv) {
   app.use('/api/public', createPublicRouter(new SupabaseRateLimiter(getAdminClient)));
   app.use('/api/admin', requireAuth, createAdminRouter(env.WEB_URL));
   app.use('/api/people', requireAuth, createPeopleRouter(new ConsoleEmailProvider()));
+  app.use('/api/clubs', requireAuth, createClubsRouter());
+  app.use('/api/club-memberships', requireAuth, createClubMembershipsRouter());
+  app.use('/api/activity-log', requireAuth, createActivityLogRouter());
+  app.use('/api/assigned-activities', requireAuth, createAssignedActivitiesRouter());
 
   app.use((_req, _res, next) => {
     next(new ApiError(404, 'NOT_FOUND', 'Endpoint not found.'));

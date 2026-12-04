@@ -15,6 +15,10 @@ import { RequestAccessPage } from './modules/marketing/RequestAccessPage';
 import { CsvImportPage } from './modules/people/CsvImportPage';
 import { PeoplePage } from './modules/people/PeoplePage';
 import { ProfilePage } from './modules/profile/ProfilePage';
+import { AdminClubsPage } from './modules/student-activities/AdminClubsPage';
+import { FacultyClubsPage } from './modules/student-activities/FacultyClubsPage';
+import { HodStudentsPage } from './modules/student-activities/HodStudentsPage';
+import { StudentClubsPage } from './modules/student-activities/StudentClubsPage';
 import { AppShell } from './shared/components/AppShell';
 import { Skeleton } from './shared/components/Skeleton';
 import { ROLE_HOME_PATH } from './shared/navigation';
@@ -78,10 +82,26 @@ function AuthenticatedShell() {
           }
         />
         <Route
+          path="/admin/clubs"
+          element={
+            <RoleRoute allowedRole="institution_admin">
+              <AdminClubsPage />
+            </RoleRoute>
+          }
+        />
+        <Route
           path="/hod"
           element={
             <RoleRoute allowedRole="hod">
               <DashboardPage userRole="hod" />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/hod/students"
+          element={
+            <RoleRoute allowedRole="hod">
+              <HodStudentsPage />
             </RoleRoute>
           }
         />
@@ -94,10 +114,26 @@ function AuthenticatedShell() {
           }
         />
         <Route
+          path="/faculty/clubs"
+          element={
+            <RoleRoute allowedRole="faculty">
+              <FacultyClubsPage />
+            </RoleRoute>
+          }
+        />
+        <Route
           path="/student"
           element={
             <RoleRoute allowedRole="student">
               <DashboardPage userRole="student" />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/student/clubs"
+          element={
+            <RoleRoute allowedRole="student">
+              <StudentClubsPage />
             </RoleRoute>
           }
         />
