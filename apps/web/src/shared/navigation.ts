@@ -113,6 +113,7 @@ export const NAV_ITEMS: RoleNavItem[] = [
     href: '/hod/faculty',
     icon: 'faculty',
     roles: ['hod'],
+    implemented: true,
   },
   {
     id: 'hod-students',
@@ -142,6 +143,7 @@ export const NAV_ITEMS: RoleNavItem[] = [
     href: '/faculty/classes',
     icon: 'classes',
     roles: ['faculty'],
+    implemented: true,
   },
   {
     id: 'faculty-attendance',
@@ -156,6 +158,7 @@ export const NAV_ITEMS: RoleNavItem[] = [
     href: '/faculty/leave',
     icon: 'leave',
     roles: ['faculty'],
+    implemented: true,
   },
   {
     id: 'faculty-events',

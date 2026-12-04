@@ -10,6 +10,9 @@ import { PlatformAdminPage } from './modules/admin/PlatformAdminPage';
 import { DashboardPage } from './modules/dashboard/DashboardPage';
 import { ForbiddenPage } from './modules/dashboard/ForbiddenPage';
 import { DesignPage } from './modules/design/DesignPage';
+import { FacultyLeavePage } from './modules/faculty-workflow/FacultyLeavePage';
+import { HodFacultyPage } from './modules/faculty-workflow/HodFacultyPage';
+import { MyClassesPage } from './modules/faculty-workflow/MyClassesPage';
 import { LandingPage } from './modules/marketing/LandingPage';
 import { RequestAccessPage } from './modules/marketing/RequestAccessPage';
 import { CsvImportPage } from './modules/people/CsvImportPage';
@@ -86,10 +89,34 @@ function AuthenticatedShell() {
           }
         />
         <Route
+          path="/hod/faculty"
+          element={
+            <RoleRoute allowedRole="hod">
+              <HodFacultyPage />
+            </RoleRoute>
+          }
+        />
+        <Route
           path="/faculty"
           element={
             <RoleRoute allowedRole="faculty">
               <DashboardPage userRole="faculty" />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/faculty/leave"
+          element={
+            <RoleRoute allowedRole="faculty">
+              <FacultyLeavePage />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/faculty/classes"
+          element={
+            <RoleRoute allowedRole="faculty">
+              <MyClassesPage />
             </RoleRoute>
           }
         />
