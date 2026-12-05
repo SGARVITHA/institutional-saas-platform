@@ -7,11 +7,17 @@ import { LoginPage } from './modules/auth/LoginPage';
 import { ResetPasswordPage } from './modules/auth/ResetPasswordPage';
 import { RouteGuard } from './modules/auth/RouteGuard';
 import { PlatformAdminPage } from './modules/admin/PlatformAdminPage';
+import { ClubDetailPage } from './modules/clubs/ClubDetailPage';
+import { ClubsPage } from './modules/clubs/ClubsPage';
+import { EventBridgePage } from './modules/clubs/EventBridgePage';
 import { DashboardPage } from './modules/dashboard/DashboardPage';
 import { ForbiddenPage } from './modules/dashboard/ForbiddenPage';
 import { DesignPage } from './modules/design/DesignPage';
 import { LandingPage } from './modules/marketing/LandingPage';
 import { RequestAccessPage } from './modules/marketing/RequestAccessPage';
+import { AcademicCalendarPage } from './modules/ops/AcademicCalendarPage';
+import { AcademicStructurePage } from './modules/ops/AcademicStructurePage';
+import { OperationsOverviewPage } from './modules/ops/OperationsOverviewPage';
 import { CsvImportPage } from './modules/people/CsvImportPage';
 import { PeoplePage } from './modules/people/PeoplePage';
 import { ProfilePage } from './modules/profile/ProfilePage';
@@ -78,10 +84,30 @@ function AuthenticatedShell() {
           }
         />
         <Route
+          path="/admin/academic"
+          element={
+            <RoleRoute allowedRole="institution_admin">
+              <OperationsOverviewPage />
+            </RoleRoute>
+          }
+        />
+        <Route path="/operations" element={<OperationsOverviewPage />} />
+        <Route path="/operations/structure" element={<AcademicStructurePage />} />
+        <Route path="/operations/departments/:id" element={<AcademicStructurePage />} />
+        <Route path="/operations/calendar" element={<AcademicCalendarPage />} />
+        <Route
           path="/hod"
           element={
             <RoleRoute allowedRole="hod">
               <DashboardPage userRole="hod" />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/hod/department"
+          element={
+            <RoleRoute allowedRole="hod">
+              <AcademicStructurePage />
             </RoleRoute>
           }
         />
@@ -101,6 +127,17 @@ function AuthenticatedShell() {
             </RoleRoute>
           }
         />
+        <Route
+          path="/student/clubs"
+          element={
+            <RoleRoute allowedRole="student">
+              <ClubsPage />
+            </RoleRoute>
+          }
+        />
+        <Route path="/clubs" element={<ClubsPage />} />
+        <Route path="/clubs/:id" element={<ClubDetailPage />} />
+        <Route path="/events/new" element={<EventBridgePage />} />
         <Route
           path="/placements"
           element={
