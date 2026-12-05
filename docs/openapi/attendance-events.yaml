@@ -1,0 +1,56 @@
+openapi: 3.0.3
+info: {title: CampusOps Attendance and Events, version: 0.1.0}
+security: [{bearer: []}]
+components:
+  securitySchemes:
+    bearer: {type: http, scheme: bearer, bearerFormat: JWT}
+paths:
+  /api/attendance-courses:
+    get:
+      summary: "List my assigned courses (faculty, hod)"
+      responses: {"200": {description: "{ data }"}, "default": {description: "{ error: { code, message, details, requestId } }"}}
+  /api/attendance-courses/{courseId}/students:
+    parameters: [{name: courseId, in: path, required: true, schema: {type: string, format: uuid}}]
+    get:
+      summary: "Students of a course (faculty, hod)"
+      responses: {"200": {description: "{ data }"}, "default": {description: "{ error: { code, message, details, requestId } }"}}
+    post:
+      summary: "Add students to a course (hod, institution_admin)"
+      requestBody: {required: true, description: "JSON {studentIds: uuid[]}", content: {application/json: {schema: {type: object}}}}
+      responses: {"201": {description: "{ data }"}, "default": {description: "{ error: { code, message, details, requestId } }"}}
+  /api/attendance-sessions:
+    post:
+      summary: "Submit a session (faculty, hod)"
+      requestBody: {required: true, description: "JSON {courseId: uuid, date: date, period: 1-12, records: [{studentId: uuid, status: P|A|OD}]}", content: {application/json: {schema: {type: object}}}}
+      responses: {"201": {description: "{ data }"}, "default": {description: "{ error: { code, message, details, requestId } }"}}
+  /api/my-attendance:
+    get:
+      summary: "Percentage and shortage per course (student)"
+      responses: {"200": {description: "{ data }"}, "default": {description: "{ error: { code, message, details, requestId } }"}}
+  /api/events:
+    get:
+      summary: "List visible events"
+      responses: {"200": {description: "{ data }"}, "default": {description: "{ error: { code, message, details, requestId } }"}}
+    post:
+      summary: "Create draft (faculty, hod, institution_admin)"
+      requestBody: {required: true, description: "JSON {title, description?, venue?, startsAt, endsAt, registrationClosesAt, capacity?}", content: {application/json: {schema: {type: object}}}}
+      responses: {"201": {description: "{ data }"}, "default": {description: "{ error: { code, message, details, requestId } }"}}
+  /api/events/{eventId}/publish:
+    parameters: [{name: eventId, in: path, required: true, schema: {type: string, format: uuid}}]
+    post:
+      summary: "Publish own draft"
+      responses: {"200": {description: "{ data }"}, "default": {description: "{ error: { code, message, details, requestId } }"}}
+  /api/events/{eventId}/registrations:
+    parameters: [{name: eventId, in: path, required: true, schema: {type: string, format: uuid}}]
+    get:
+      summary: "List registrations (organiser)"
+      responses: {"200": {description: "{ data }"}, "default": {description: "{ error: { code, message, details, requestId } }"}}
+    post:
+      summary: "Register (student)"
+      responses: {"201": {description: "{ data }"}, "default": {description: "{ error: { code, message, details, requestId } }"}}
+  /api/events/{eventId}/check-ins:
+    parameters: [{name: eventId, in: path, required: true, schema: {type: string, format: uuid}}]
+    post:
+      summary: "Check in (organiser)"
+      requestBody: {required: true, description: "JSON {code: uuid}", content: {application/json: {schema: {type: object}}}}
+      responses: {"200": {description: "{ data }"}, "default": {description: "{ error: { code, message, details, requestId } }"}}

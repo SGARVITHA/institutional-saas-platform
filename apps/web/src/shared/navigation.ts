@@ -151,6 +151,7 @@ export const NAV_ITEMS: RoleNavItem[] = [
     href: '/faculty/attendance',
     icon: 'attendance',
     roles: ['faculty'],
+    implemented: true,
   },
   {
     id: 'faculty-leave',
@@ -166,6 +167,7 @@ export const NAV_ITEMS: RoleNavItem[] = [
     href: '/faculty/events',
     icon: 'events',
     roles: ['faculty'],
+    implemented: true,
   },
   {
     id: 'student-home',
@@ -181,6 +183,7 @@ export const NAV_ITEMS: RoleNavItem[] = [
     href: '/student/attendance',
     icon: 'attendance',
     roles: ['student'],
+    implemented: true,
   },
   {
     id: 'student-events',
@@ -188,6 +191,7 @@ export const NAV_ITEMS: RoleNavItem[] = [
     href: '/student/events',
     icon: 'events',
     roles: ['student'],
+    implemented: true,
   },
   {
     id: 'student-clubs',

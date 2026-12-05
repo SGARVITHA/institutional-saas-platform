@@ -5,6 +5,8 @@ import { createAuthMiddleware } from './core/auth.js';
 import type { ApiEnv } from './core/env.js';
 import { ApiError, errorHandler } from './core/errors.js';
 import { requireRole } from './core/requireRole.js';
+import { attendanceRouter } from './modules/attendance/routes.js';
+import { eventsRouter } from './modules/events/routes.js';
 import { getAdminClient } from './modules/admin/adminClient.js';
 import { createAdminRouter } from './modules/admin/admin.routes.js';
 import {
@@ -82,6 +84,13 @@ export function createApp(env: ApiEnv) {
   app.use('/api/people', requireAuth, createPeopleRouter(new ConsoleEmailProvider()));
   app.use('/api/leave-requests', requireAuth, createLeaveRequestsRouter());
   app.use('/api/course-assignments', requireAuth, createCourseAssignmentsRouter());
+
+  // requireAuth runs only for these paths, so unknown URLs still return 404.
+  app.use(
+    ['/api/attendance-courses', '/api/attendance-sessions', '/api/my-attendance', '/api/events'],
+    requireAuth
+  );
+  app.use('/api', attendanceRouter, eventsRouter);
 
   app.use((_req, _res, next) => {
     next(new ApiError(404, 'NOT_FOUND', 'Endpoint not found.'));

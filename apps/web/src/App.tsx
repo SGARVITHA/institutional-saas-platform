@@ -18,6 +18,10 @@ import { RequestAccessPage } from './modules/marketing/RequestAccessPage';
 import { CsvImportPage } from './modules/people/CsvImportPage';
 import { PeoplePage } from './modules/people/PeoplePage';
 import { ProfilePage } from './modules/profile/ProfilePage';
+import { FacultyAttendancePage } from './modules/attendance/FacultyAttendancePage';
+import { FacultyEventsPage } from './modules/events/FacultyEventsPage';
+import { StudentAttendancePage } from './modules/attendance/StudentAttendancePage';
+import { StudentEventsPage } from './modules/events/StudentEventsPage';
 import { AppShell } from './shared/components/AppShell';
 import { Skeleton } from './shared/components/Skeleton';
 import { ROLE_HOME_PATH } from './shared/navigation';
@@ -133,6 +137,38 @@ function AuthenticatedShell() {
           element={
             <RoleRoute allowedRole="placement_officer">
               <DashboardPage userRole="placement_officer" />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/faculty/attendance"
+          element={
+            <RoleRoute allowedRole="faculty">
+              <FacultyAttendancePage />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/faculty/events"
+          element={
+            <RoleRoute allowedRole="faculty">
+              <FacultyEventsPage />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/student/attendance"
+          element={
+            <RoleRoute allowedRole="student">
+              <StudentAttendancePage />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/student/events"
+          element={
+            <RoleRoute allowedRole="student">
+              <StudentEventsPage />
             </RoleRoute>
           }
         />
