@@ -70,6 +70,7 @@ export const NAV_ITEMS: RoleNavItem[] = [
     href: '/admin/academic',
     icon: 'academic',
     roles: ['institution_admin'],
+    implemented: true,
   },
   {
     id: 'admin-modules',
@@ -106,6 +107,7 @@ export const NAV_ITEMS: RoleNavItem[] = [
     href: '/hod/department',
     icon: 'department',
     roles: ['hod'],
+    implemented: true,
   },
   {
     id: 'hod-faculty',
@@ -192,6 +194,7 @@ export const NAV_ITEMS: RoleNavItem[] = [
     href: '/student/clubs',
     icon: 'clubs',
     roles: ['student'],
+    implemented: true,
   },
   {
     id: 'student-placements',
