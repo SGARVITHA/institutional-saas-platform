@@ -1,0 +1,263 @@
+openapi: 3.1.0
+info:
+  title: EduVista / CampusOps Placements Module API
+  version: 1.0.0
+  description: >
+    Tenant-isolated REST API for campus placements management, including companies,
+    placement drives, student academic eligibility rules, student applications,
+    status tracking, student self-service, announcements, analytics, and CSV reports.
+    All endpoints derive tenant_id and user_role strictly from verified JWT claims and
+    enforce Postgres Row-Level Security via the caller's access token.
+servers:
+  - url: http://localhost:3001
+    description: Local API server
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    ApiError:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, details, requestId]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details: { type: object }
+            requestId: { type: string }
+    Company:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        industry: { type: string }
+        website: { type: [string, "null"] }
+        location: { type: string }
+        description: { type: [string, "null"] }
+        contactName: { type: [string, "null"] }
+        contactEmail: { type: [string, "null"] }
+        contactPhone: { type: [string, "null"] }
+        status: { type: string, enum: [active, archived] }
+        driveCount: { type: integer }
+        selectedCount: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    EligibilityRules:
+      type: object
+      properties:
+        allowedDepartments: { type: array, items: { type: string } }
+        allowedPrograms: { type: array, items: { type: string } }
+        allowedBatches: { type: array, items: { type: string } }
+        graduationYears: { type: array, items: { type: integer } }
+        minCgpa: { type: number, minimum: 0, maximum: 10 }
+        maxBacklogs: { type: integer, minimum: 0 }
+        additionalNotes: { type: [string, "null"] }
+    Drive:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        companyId: { type: string, format: uuid }
+        companyName: { type: string }
+        title: { type: string }
+        jobDescription: { type: string }
+        jobType: { type: string, enum: [full_time, internship, internship_to_ppo] }
+        workLocation: { type: string }
+        packageCtc: { type: string }
+        packageNumeric: { type: [number, "null"] }
+        positionsAvailable: { type: integer }
+        applicationOpenAt: { type: string, format: date-time }
+        applicationCloseAt: { type: string, format: date-time }
+        driveDate: { type: [string, "null"], format: date-time }
+        interviewDate: { type: [string, "null"], format: date-time }
+        status: { type: string, enum: [draft, published, closed, archived] }
+        eligibility: { $ref: "#/components/schemas/EligibilityRules" }
+    ApplicationStatus:
+      type: string
+      enum: [applied, shortlisted, assessment, interview, selected, rejected, withdrawn]
+    Application:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        driveId: { type: string, format: uuid }
+        driveTitle: { type: string }
+        companyId: { type: string, format: uuid }
+        companyName: { type: string }
+        studentId: { type: string, format: uuid }
+        studentName: { type: string }
+        studentRegNo: { type: string }
+        studentDepartment: { type: string }
+        studentBatch: { type: string }
+        studentCgpa: { type: number }
+        status: { $ref: "#/components/schemas/ApplicationStatus" }
+        studentNote: { type: [string, "null"] }
+        officerNote: { type: [string, "null"] }
+        offerCtc: { type: [string, "null"] }
+        appliedAt: { type: string, format: date-time }
+        withdrawnAt: { type: [string, "null"], format: date-time }
+        statusUpdatedAt: { type: string, format: date-time }
+paths:
+  /api/placements/catalog:
+    get:
+      summary: Academic catalog & adapter status for filters and eligibility setup
+      responses:
+        "200": { description: Academic catalog returned }
+  /api/placements/dashboard:
+    get:
+      summary: Placement Officer / Institution Admin / HOD dashboard summary
+      responses:
+        "200": { description: Dashboard metrics, charts, recent activities, upcoming events }
+        "403": { description: Forbidden for student/faculty/platform_admin }
+  /api/placements/student/overview:
+    get:
+      summary: Student-facing placement dashboard (eligible drives, own applications, announcements, offers)
+      responses:
+        "200": { description: Student placement overview }
+        "403": { description: Forbidden for non-student roles }
+  /api/placements/companies:
+    get:
+      summary: List recruiting companies within tenant
+      responses:
+        "200": { description: Paginated list of companies }
+    post:
+      summary: Register a new company (placement_officer only)
+      responses:
+        "201": { description: Created company }
+        "409": { description: Duplicate company name }
+  /api/placements/companies/{id}:
+    get:
+      summary: Get company details, associated drives, and placement history
+      responses:
+        "200": { description: Company detail }
+        "404": { description: Company not found }
+    patch:
+      summary: Update company profile (placement_officer only)
+      responses:
+        "200": { description: Updated company }
+  /api/placements/companies/{id}/archive:
+    post:
+      summary: Safely archive a company (blocked if published drives exist)
+      responses:
+        "200": { description: Archived company }
+        "422": { description: Company has published drives }
+  /api/placements/companies/{id}/restore:
+    post:
+      summary: Restore an archived company to active status
+      responses:
+        "200": { description: Restored company }
+  /api/placements/drives:
+    get:
+      summary: List placement drives (students and faculty see published/closed only)
+      responses:
+        "200": { description: Paginated list of drives }
+    post:
+      summary: Create a draft placement drive with optional eligibility rules (placement_officer only)
+      responses:
+        "201": { description: Created drive }
+  /api/placements/drives/{id}:
+    get:
+      summary: Get placement drive detail, company info, and eligibility summary
+      responses:
+        "200": { description: Drive detail }
+    patch:
+      summary: Edit drive details and dates (placement_officer only)
+      responses:
+        "200": { description: Updated drive }
+  /api/placements/drives/{id}/publish:
+    post:
+      summary: Publish a placement drive
+      responses:
+        "200": { description: Drive published }
+  /api/placements/drives/{id}/unpublish:
+    post:
+      summary: Revert a published drive with zero active applications back to draft
+      responses:
+        "200": { description: Drive unpublished }
+        "422": { description: Drive already has active applications }
+  /api/placements/drives/{id}/close:
+    post:
+      summary: Close a published placement drive
+      responses:
+        "200": { description: Drive closed }
+  /api/placements/drives/{id}/archive:
+    post:
+      summary: Archive a drive
+      responses:
+        "200": { description: Drive archived }
+  /api/placements/drives/{id}/eligibility:
+    get:
+      summary: Evaluate all tenant students against drive eligibility criteria with reasons
+      responses:
+        "200": { description: Eligibility roster and summary }
+    put:
+      summary: Update drive eligibility rules (placement_officer only)
+      responses:
+        "200": { description: Updated eligibility rules }
+  /api/placements/drives/{id}/apply:
+    post:
+      summary: Submit a student application for an eligible, published drive (student only)
+      responses:
+        "201": { description: Application submitted }
+        "409": { description: Duplicate application blocked }
+        "422": { description: Student ineligible, drive closed, or deadline passed }
+  /api/placements/applications:
+    get:
+      summary: List placement applications (students see strictly their own)
+      responses:
+        "200": { description: Paginated list of applications }
+        "403": { description: Forbidden for faculty/platform_admin }
+  /api/placements/applications/{id}:
+    get:
+      summary: Get application detail with immutable status transition history
+      responses:
+        "200": { description: Application detail with history }
+  /api/placements/applications/{id}/status:
+    patch:
+      summary: Transition application status (placement_officer only)
+      responses:
+        "200": { description: Status updated }
+        "422": { description: Invalid status transition }
+  /api/placements/applications/{id}/withdraw:
+    post:
+      summary: Withdraw student's own active application (student only)
+      responses:
+        "200": { description: Application withdrawn }
+        "422": { description: Terminal application cannot be withdrawn }
+  /api/placements/announcements:
+    get:
+      summary: List placement announcements
+      responses:
+        "200": { description: Announcements list }
+    post:
+      summary: Publish placement announcement (placement_officer only)
+      responses:
+        "201": { description: Announcement created }
+  /api/placements/announcements/{id}:
+    delete:
+      summary: Soft-delete an announcement (placement_officer only)
+      responses:
+        "200": { description: Deleted }
+  /api/placements/analytics:
+    get:
+      summary: Company, department, batch, drive, funnel, and trend analytics
+      responses:
+        "200": { description: Analytics dataset }
+  /api/placements/reports/export:
+    get:
+      summary: Download CSV report (applications, companies, drives, or departments)
+      parameters:
+        - in: query
+          name: type
+          schema: { type: string, enum: [applications, companies, drives, departments] }
+      responses:
+        "200":
+          description: CSV download
+          content:
+            text/csv:
+              schema: { type: string }

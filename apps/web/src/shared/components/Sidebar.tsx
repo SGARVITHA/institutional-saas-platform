@@ -157,7 +157,9 @@ export function Sidebar({
 
         <nav aria-label="Primary navigation" className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
           {navItems.map((item) => {
-            const isActive = location.pathname === item.href;
+            const isActive =
+              location.pathname === item.href ||
+              (item.href !== homePath && location.pathname.startsWith(`${item.href}/`));
 
             if (!item.implemented) {
               return (

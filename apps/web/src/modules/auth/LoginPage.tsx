@@ -6,8 +6,35 @@ import { FormField } from '../../shared/components/FormField';
 import { TextInput } from '../../shared/components/TextInput';
 import { Toast } from '../../shared/components/Toast';
 import { ROLE_HOME_PATH } from '../../shared/navigation';
+import { setPrototypeSession, type PrototypeDemoRole } from '../placements/prototypeStore';
 import { useAuth } from './AuthProvider';
-import { supabase } from './supabase';
+import { isSupabaseConfigured, supabase } from './supabase';
+
+const DEMO_ACCOUNTS: Array<{
+  role: PrototypeDemoRole;
+  label: string;
+  email: string;
+  target: string;
+}> = [
+  {
+    role: 'placement_officer',
+    label: 'Enter as Demo Placement Officer',
+    email: 'placement@demo.rmkec.test',
+    target: '/prototype/placements',
+  },
+  {
+    role: 'student',
+    label: 'Enter as Demo Student',
+    email: 'student@demo.rmkec.test',
+    target: '/prototype/placements/student',
+  },
+  {
+    role: 'hod',
+    label: 'Enter as Demo HOD',
+    email: 'hod@demo.rmkec.test',
+    target: '/prototype/placements',
+  },
+];
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -22,8 +49,20 @@ export function LoginPage() {
     return <Navigate to={ROLE_HOME_PATH[role]} replace />;
   }
 
+  const handleDemoSignIn = (demoRole: PrototypeDemoRole, target: string) => {
+    setPrototypeSession(true, demoRole);
+    navigate(target, { replace: true });
+  };
+
   const handleGoogleSignIn = async () => {
     setError(null);
+    if (!isSupabaseConfigured) {
+      setError(
+        'Google OAuth is not configured in this local preview environment. Use one of the synthetic Demo Prototype accounts below to explore the Placements module.'
+      );
+      return;
+    }
+
     setGoogleLoading(true);
     try {
       const { error: oauthError } = await supabase.auth.signInWithOAuth({
@@ -45,6 +84,20 @@ export function LoginPage() {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
+
+    if (!isSupabaseConfigured) {
+      const normalized = email.trim().toLowerCase();
+      const matched = DEMO_ACCOUNTS.find((a) => a.email === normalized);
+      if (matched) {
+        handleDemoSignIn(matched.role, matched.target);
+        return;
+      }
+      setError(
+        'Supabase authentication is not configured locally. Select one of the Demo Prototype accounts below (or enter placement@demo.rmkec.test / student@demo.rmkec.test / hod@demo.rmkec.test).'
+      );
+      return;
+    }
+
     setLoading(true);
     try {
       const { error: signInError } = await supabase.auth.signInWithPassword({
@@ -73,7 +126,7 @@ export function LoginPage() {
 
         <Card padding="lg">
           <div className="space-y-4">
-            {error && <Toast tone="danger" title="Sign-in failed" description={error} />}
+            {error && <Toast tone="danger" title="Sign-in notice" description={error} />}
 
             <Button
               type="button"
@@ -93,39 +146,38 @@ export function LoginPage() {
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4">
+              <FormField id="login-email" label="Email" required>
+                <TextInput
+                  id="login-email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="name@demo.rmkec.test"
+                />
+              </FormField>
 
-            <FormField id="login-email" label="Email" required>
-              <TextInput
-                id="login-email"
-                type="email"
-                autoComplete="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="name@demo.rmkec.test"
-              />
-            </FormField>
+              <FormField id="login-password" label="Password" required>
+                <TextInput
+                  id="login-password"
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter your password"
+                />
+              </FormField>
 
-            <FormField id="login-password" label="Password" required>
-              <TextInput
-                id="login-password"
-                type="password"
-                autoComplete="current-password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter your password"
-              />
-            </FormField>
-
-            <div className="flex items-center justify-end">
-              <Link
-                to="/forgot-password"
-                className="text-[13px] font-medium text-terracotta-600 hover:underline"
-              >
-                Forgot password?
-              </Link>
-            </div>
+              <div className="flex items-center justify-end">
+                <Link
+                  to="/forgot-password"
+                  className="text-[13px] font-medium text-terracotta-600 hover:underline"
+                >
+                  Forgot password?
+                </Link>
+              </div>
 
               <Button
                 type="submit"
@@ -139,6 +191,34 @@ export function LoginPage() {
             </form>
           </div>
         </Card>
+
+        {!isSupabaseConfigured && (
+          <Card padding="md" className="space-y-3">
+            <div>
+              <h2 className="text-[14px] font-semibold text-text">
+                Placements Prototype Demo Access
+              </h2>
+              <p className="text-[12px] text-text-2 mt-0.5">
+                Local preview without Supabase credentials using synthetic demo accounts (separate
+                from production Google OAuth).
+              </p>
+            </div>
+            <div className="space-y-2">
+              {DEMO_ACCOUNTS.map((acct) => (
+                <Button
+                  key={acct.role}
+                  type="button"
+                  variant="secondary"
+                  className="w-full justify-between"
+                  onClick={() => handleDemoSignIn(acct.role, acct.target)}
+                >
+                  <span>{acct.label}</span>
+                  <span className="text-[11px] text-text-2 font-normal">{acct.email}</span>
+                </Button>
+              ))}
+            </div>
+          </Card>
+        )}
       </div>
     </div>
   );

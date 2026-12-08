@@ -14,6 +14,14 @@ import { LandingPage } from './modules/marketing/LandingPage';
 import { RequestAccessPage } from './modules/marketing/RequestAccessPage';
 import { CsvImportPage } from './modules/people/CsvImportPage';
 import { PeoplePage } from './modules/people/PeoplePage';
+import { AnalyticsPage } from './modules/placements/AnalyticsPage';
+import { ApplicationsPage } from './modules/placements/ApplicationsPage';
+import { CompaniesPage } from './modules/placements/CompaniesPage';
+import { DriveDetailPage } from './modules/placements/DriveDetailPage';
+import { DrivesPage } from './modules/placements/DrivesPage';
+import { PlacementOfficerHome } from './modules/placements/PlacementOfficerHome';
+import { PlacementsPrototypePage } from './modules/placements/PlacementsPrototypePage';
+import { StudentPlacementsPage } from './modules/placements/StudentPlacementsPage';
 import { ProfilePage } from './modules/profile/ProfilePage';
 import { AppShell } from './shared/components/AppShell';
 import { Skeleton } from './shared/components/Skeleton';
@@ -22,13 +30,16 @@ import type { UserRole } from './shared/types';
 
 function RoleRoute({
   allowedRole,
+  allowedRoles,
   children,
 }: {
-  allowedRole: UserRole;
+  allowedRole?: UserRole;
+  allowedRoles?: UserRole[];
   children: ReactNode;
 }) {
   const { role } = useAuth();
-  if (role !== allowedRole) {
+  const permitted = allowedRoles ?? (allowedRole ? [allowedRole] : []);
+  if (!role || !permitted.includes(role)) {
     return <ForbiddenPage />;
   }
   return <>{children}</>;
@@ -102,10 +113,58 @@ function AuthenticatedShell() {
           }
         />
         <Route
+          path="/student/placements"
+          element={
+            <RoleRoute allowedRole="student">
+              <StudentPlacementsPage />
+            </RoleRoute>
+          }
+        />
+        <Route
           path="/placements"
           element={
             <RoleRoute allowedRole="placement_officer">
-              <DashboardPage userRole="placement_officer" />
+              <PlacementOfficerHome />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/placements/companies"
+          element={
+            <RoleRoute allowedRoles={['placement_officer', 'institution_admin', 'hod']}>
+              <CompaniesPage />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/placements/drives"
+          element={
+            <RoleRoute allowedRoles={['placement_officer', 'institution_admin', 'hod']}>
+              <DrivesPage />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/placements/drives/:id"
+          element={
+            <RoleRoute allowedRoles={['placement_officer', 'institution_admin', 'hod']}>
+              <DriveDetailPage />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/placements/applications"
+          element={
+            <RoleRoute allowedRoles={['placement_officer', 'institution_admin', 'hod']}>
+              <ApplicationsPage />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/placements/analytics"
+          element={
+            <RoleRoute allowedRoles={['placement_officer', 'institution_admin', 'hod']}>
+              <AnalyticsPage />
             </RoleRoute>
           }
         />
@@ -153,6 +212,7 @@ export function App() {
           <Route path="/claim" element={<ClaimPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
+          <Route path="/prototype/placements/*" element={<PlacementsPrototypePage />} />
           <Route
             path="/*"
             element={

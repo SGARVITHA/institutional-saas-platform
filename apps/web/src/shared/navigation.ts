@@ -199,6 +199,7 @@ export const NAV_ITEMS: RoleNavItem[] = [
     href: '/student/placements',
     icon: 'placements',
     roles: ['student'],
+    implemented: true,
   },
   {
     id: 'student-profile',
@@ -221,6 +222,7 @@ export const NAV_ITEMS: RoleNavItem[] = [
     href: '/placements/drives',
     icon: 'drives',
     roles: ['placement_officer'],
+    implemented: true,
   },
   {
     id: 'placement-companies',
@@ -228,6 +230,7 @@ export const NAV_ITEMS: RoleNavItem[] = [
     href: '/placements/companies',
     icon: 'companies',
     roles: ['placement_officer'],
+    implemented: true,
   },
   {
     id: 'placement-applications',
@@ -235,6 +238,7 @@ export const NAV_ITEMS: RoleNavItem[] = [
     href: '/placements/applications',
     icon: 'applications',
     roles: ['placement_officer'],
+    implemented: true,
   },
   {
     id: 'placement-analytics',
@@ -242,6 +246,7 @@ export const NAV_ITEMS: RoleNavItem[] = [
     href: '/placements/analytics',
     icon: 'analytics',
     roles: ['placement_officer'],
+    implemented: true,
   },
 ];
 
