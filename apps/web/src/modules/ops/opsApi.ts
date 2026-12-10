@@ -1,25 +1,16 @@
 import type {
   AcademicTerm,
-  ActivityType,
   Batch,
-  Club,
-  ClubAnnouncement,
-  ClubCategory,
-  ClubDetail,
-  ClubMemberRole,
-  ClubMembership,
-  ClubMemberStatus,
   Course,
   Department,
   Holiday,
   OpsOverview,
   Program,
-  StudentActivityLog,
   StudentEnrollment,
   TermsListResult,
 } from './opsTypes';
 
-const API_BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:4000';
+const API_BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:3001';
 
 async function apiRequest<T>(
   path: string,
@@ -181,106 +172,6 @@ export const opsApi = {
   deleteHoliday(token: string, holidayId: string) {
     return apiRequest<void>(`/api/ops/holidays/${holidayId}`, token, {
       method: 'DELETE',
-    });
-  },
-
-  listClubs(token: string, category?: ClubCategory) {
-    const qs = category ? `?category=${encodeURIComponent(category)}` : '';
-    return apiRequest<Club[]>(`/api/clubs${qs}`, token);
-  },
-
-  createClub(
-    token: string,
-    body: {
-      name: string;
-      category: ClubCategory;
-      description?: string | null;
-      banner_url?: string | null;
-      faculty_coordinator_id?: string | null;
-    }
-  ) {
-    return apiRequest<Club>('/api/clubs', token, {
-      method: 'POST',
-      body: JSON.stringify(body),
-    });
-  },
-
-  getClubDetail(token: string, clubId: string) {
-    return apiRequest<ClubDetail>(`/api/clubs/${clubId}`, token);
-  },
-
-  updateClub(
-    token: string,
-    clubId: string,
-    body: {
-      name?: string;
-      category?: ClubCategory;
-      description?: string | null;
-      banner_url?: string | null;
-      faculty_coordinator_id?: string | null;
-    }
-  ) {
-    return apiRequest<Club>(`/api/clubs/${clubId}`, token, {
-      method: 'PATCH',
-      body: JSON.stringify(body),
-    });
-  },
-
-  listClubAnnouncements(token: string, clubId: string) {
-    return apiRequest<ClubAnnouncement[]>(`/api/clubs/${clubId}/announcements`, token);
-  },
-
-  createClubAnnouncement(
-    token: string,
-    clubId: string,
-    body: { title: string; message: string }
-  ) {
-    return apiRequest<ClubAnnouncement>(`/api/clubs/${clubId}/announcements`, token, {
-      method: 'POST',
-      body: JSON.stringify(body),
-    });
-  },
-
-  joinClub(token: string, clubId: string) {
-    return apiRequest<ClubMembership>(`/api/clubs/${clubId}/join`, token, {
-      method: 'POST',
-      body: '{}',
-    });
-  },
-
-  updateClubMembership(
-    token: string,
-    clubId: string,
-    membershipId: string,
-    body: { role?: ClubMemberRole; status?: ClubMemberStatus }
-  ) {
-    return apiRequest<ClubMembership>(
-      `/api/clubs/${clubId}/members/${membershipId}`,
-      token,
-      {
-        method: 'PATCH',
-        body: JSON.stringify(body),
-      }
-    );
-  },
-
-  listClubActivities(token: string, clubId: string) {
-    return apiRequest<StudentActivityLog[]>(`/api/clubs/${clubId}/activities`, token);
-  },
-
-  createClubActivity(
-    token: string,
-    clubId: string,
-    body: {
-      student_user_id: string;
-      title: string;
-      activity_type: ActivityType;
-      activity_date: string;
-    }
-  ) {
-    return apiRequest<StudentActivityLog>(`/api/clubs/${clubId}/activities`, token, {
-      method: 'POST',
-      body: JSON.stringify(body),
     });
   },
 };

@@ -194,7 +194,6 @@ export const NAV_ITEMS: RoleNavItem[] = [
     href: '/student/clubs',
     icon: 'clubs',
     roles: ['student'],
-    implemented: true,
   },
   {
     id: 'student-placements',

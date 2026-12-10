@@ -1,15 +1,5 @@
 import { ApiError } from '../../core/errors.js';
 
-export type ClubCategory =
-  | 'Technical'
-  | 'Cultural'
-  | 'Sports'
-  | 'Professional Societies';
-
-export type ClubMemberRole = 'member' | 'vice_president' | 'president';
-export type ClubMemberStatus = 'pending' | 'active';
-export type ActivityType = 'Workshop' | 'Hackathon' | 'Seminar' | 'Volunteering';
-
 export interface Department {
   id: string;
   tenant_id: string;
@@ -74,51 +64,6 @@ export interface Holiday {
   term_id: string;
   holiday_date: string;
   title: string;
-}
-
-export interface Club {
-  id: string;
-  tenant_id: string;
-  name: string;
-  category: ClubCategory;
-  description: string | null;
-  banner_url: string | null;
-  faculty_coordinator_id: string | null;
-  is_active?: boolean;
-  created_at: string;
-  updated_at?: string;
-}
-
-export interface ClubMembership {
-  id: string;
-  tenant_id: string;
-  club_id: string;
-  student_user_id: string;
-  role: ClubMemberRole;
-  status: ClubMemberStatus;
-  joined_at: string;
-}
-
-export interface StudentActivityLog {
-  id: string;
-  tenant_id: string;
-  student_user_id: string;
-  club_id: string | null;
-  title: string;
-  activity_type: ActivityType;
-  activity_date: string;
-  verified_by: string | null;
-  created_at: string;
-}
-
-export interface ClubAnnouncement {
-  id: string;
-  tenant_id: string;
-  club_id: string;
-  author_user_id: string;
-  title: string;
-  message: string;
-  created_at: string;
 }
 
 export function mapDatabaseError(error: {

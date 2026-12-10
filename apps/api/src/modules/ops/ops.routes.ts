@@ -1,7 +1,6 @@
 import { Router } from 'express';
 import { ApiError } from '../../core/errors.js';
 import { requireRole } from '../../core/requireRole.js';
-import * as clubsService from '../clubs/clubsService.js';
 import {
   assertBatchWriteScope,
   assertDepartmentWriteScope,
@@ -334,17 +333,6 @@ export function createOpsRouter() {
       }
     }
   );
-
-  // GET /api/ops/students/:studentId/activities
-  router.get('/students/:studentId/activities', async (req, res, next) => {
-    try {
-      const studentId = parseUuidParam(req.params.studentId, 'studentId');
-      const activities = await clubsService.listStudentActivities(req.ctx!, studentId);
-      res.json({ data: activities });
-    } catch (err) {
-      next(err);
-    }
-  });
 
   return router;
 }

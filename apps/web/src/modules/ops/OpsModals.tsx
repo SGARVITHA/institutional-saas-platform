@@ -4,11 +4,9 @@ import { Button } from '../../shared/components/Button';
 import { Modal } from '../../shared/components/Modal';
 import { opsApi } from './opsApi';
 import {
-  COORDINATOR_OPTIONS,
   HOD_OPTIONS,
   STUDENT_OPTIONS,
   type Batch,
-  type ClubCategory,
   type Department,
   type Program,
 } from './opsTypes';
@@ -537,123 +535,5 @@ export function AssignStudentsDrawer({
         </div>
       </div>
     </div>
-  );
-}
-
-export function CreateClubModal({
-  open,
-  onClose,
-  accessToken,
-  onCreated,
-}: {
-  open: boolean;
-  onClose: () => void;
-  accessToken: string;
-  onCreated: () => void;
-}) {
-  const [name, setName] = useState('');
-  const [category, setCategory] = useState<ClubCategory>('Technical');
-  const [description, setDescription] = useState('');
-  const [coordinatorId, setCoordinatorId] = useState(COORDINATOR_OPTIONS[0]?.[0] ?? '');
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-    setSubmitting(true);
-    setError(null);
-    try {
-      await opsApi.createClub(accessToken, {
-        name: name.trim(),
-        category,
-        description: description.trim() || null,
-        faculty_coordinator_id: coordinatorId || null,
-      });
-      setName('');
-      setDescription('');
-      onCreated();
-      onClose();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create club');
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title="Create Student Club"
-      description="Establish a new campus society or student organization."
-      className="max-w-lg"
-    >
-      <form onSubmit={handleSubmit} className="space-y-4">
-        {error && (
-          <div className="rounded-(--radius-control) border border-danger/40 bg-champagne-100 px-3 py-2 text-[12px] text-danger">
-            {error}
-          </div>
-        )}
-        <div>
-          <label className="mb-1 block text-[12px] font-medium text-text-2">Club Name</label>
-          <input
-            required
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. RMKEC Design & Architecture Guild"
-            className="w-full rounded-(--radius-control) border border-input-border bg-surface px-3 py-2 text-[14px] text-text focus:border-terracotta-600 focus:outline-none"
-          />
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="mb-1 block text-[12px] font-medium text-text-2">Category</label>
-            <select
-              value={category}
-              onChange={(e) => setCategory(e.target.value as ClubCategory)}
-              className="w-full rounded-(--radius-control) border border-input-border bg-surface px-3 py-2 text-[14px] text-text focus:border-terracotta-600 focus:outline-none"
-            >
-              <option value="Technical">Technical</option>
-              <option value="Cultural">Cultural</option>
-              <option value="Sports">Sports</option>
-              <option value="Professional Societies">Professional Societies</option>
-            </select>
-          </div>
-          <div>
-            <label className="mb-1 block text-[12px] font-medium text-text-2">
-              Faculty Coordinator
-            </label>
-            <select
-              value={coordinatorId}
-              onChange={(e) => setCoordinatorId(e.target.value)}
-              className="w-full rounded-(--radius-control) border border-input-border bg-surface px-3 py-2 text-[14px] text-text focus:border-terracotta-600 focus:outline-none"
-            >
-              {COORDINATOR_OPTIONS.map(([id, info]) => (
-                <option key={id} value={id}>
-                  {info.name}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-        <div>
-          <label className="mb-1 block text-[12px] font-medium text-text-2">Description</label>
-          <textarea
-            rows={3}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="Club charter, weekly activities, and mentorship focus..."
-            className="w-full rounded-(--radius-control) border border-input-border bg-surface px-3 py-2 text-[14px] text-text focus:border-terracotta-600 focus:outline-none"
-          />
-        </div>
-        <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" variant="secondary" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={submitting}>
-            {submitting ? 'Creating...' : 'Create Club'}
-          </Button>
-        </div>
-      </form>
-    </Modal>
   );
 }

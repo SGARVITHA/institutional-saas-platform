@@ -1,13 +1,3 @@
-export type ClubCategory =
-  | 'Technical'
-  | 'Cultural'
-  | 'Sports'
-  | 'Professional Societies';
-
-export type ClubMemberRole = 'member' | 'vice_president' | 'president';
-export type ClubMemberStatus = 'pending' | 'active';
-export type ActivityType = 'Workshop' | 'Hackathon' | 'Seminar' | 'Volunteering';
-
 export interface Department {
   id: string;
   tenant_id: string;
@@ -80,60 +70,12 @@ export interface Holiday {
   title: string;
 }
 
-export interface Club {
-  id: string;
-  tenant_id: string;
-  name: string;
-  category: ClubCategory;
-  description: string | null;
-  banner_url: string | null;
-  faculty_coordinator_id: string | null;
-  is_active?: boolean;
-  created_at: string;
-}
-
-export interface ClubMembership {
-  id: string;
-  tenant_id: string;
-  club_id: string;
-  student_user_id: string;
-  role: ClubMemberRole;
-  status: ClubMemberStatus;
-  joined_at: string;
-}
-
-export interface ClubDetail extends Club {
-  memberships: ClubMembership[];
-}
-
-export interface StudentActivityLog {
-  id: string;
-  tenant_id: string;
-  student_user_id: string;
-  club_id: string | null;
-  title: string;
-  activity_type: ActivityType;
-  activity_date: string;
-  verified_by: string | null;
-  created_at: string;
-}
-
-export interface ClubAnnouncement {
-  id: string;
-  tenant_id: string;
-  club_id: string;
-  author_user_id: string;
-  title: string;
-  message: string;
-  created_at: string;
-}
-
 export interface OpsOverview {
   kpis: {
     departments: number;
+    programs: number;
     active_batches: number;
     courses: number;
-    clubs: number;
   };
   department_summaries: Array<{
     id: string;
@@ -144,17 +86,7 @@ export interface OpsOverview {
     batch_count: number;
     course_count: number;
   }>;
-  recent_club_activities: Array<{
-    id: string;
-    title: string;
-    activity_type: ActivityType;
-    activity_date: string;
-    student_user_id: string;
-    club_id: string | null;
-    club_name: string | null;
-    verified_by: string | null;
-    created_at: string;
-  }>;
+  upcoming_holidays: Holiday[];
 }
 
 export const PEOPLE_DIRECTORY: Record<string, { name: string; title: string }> = {
@@ -162,10 +94,6 @@ export const PEOPLE_DIRECTORY: Record<string, { name: string; title: string }> =
   '11111111-a001-4000-8000-000000000002': { name: 'Dr. Senthil Kumar V.', title: 'HOD • ECE' },
   '11111111-a001-4000-8000-000000000003': { name: 'Dr. Meenakshi Sundaram', title: 'HOD • IT' },
   '11111111-a001-4000-8000-000000000004': { name: 'Dr. Arvind Narayanan', title: 'HOD • AI&DS' },
-  '11111111-a002-4000-8000-000000000001': { name: 'Prof. Rajeshwari M.', title: 'Faculty Coordinator' },
-  '11111111-a002-4000-8000-000000000002': { name: 'Prof. Nandhini Devi', title: 'Faculty Coordinator' },
-  '11111111-a002-4000-8000-000000000003': { name: 'Mr. Karthikeyan R.', title: 'Physical Director' },
-  '11111111-a002-4000-8000-000000000004': { name: 'Dr. Prakash Babu', title: 'IEEE Branch Counselor' },
   '11111111-b001-4000-8000-000000000001': { name: 'Aarav Subramanian', title: 'CSE • 111724104001' },
   '11111111-b001-4000-8000-000000000002': { name: 'Divya Krishnan', title: 'CSE • 111724104002' },
   '11111111-b001-4000-8000-000000000003': { name: 'Harishankar P.', title: 'CSE • 111724104003' },
@@ -187,40 +115,6 @@ export const HOD_OPTIONS = Object.entries(PEOPLE_DIRECTORY).filter(([id]) =>
   id.includes('-a001-')
 );
 
-export const COORDINATOR_OPTIONS = Object.entries(PEOPLE_DIRECTORY).filter(([id]) =>
-  id.includes('-a002-')
-);
-
 export const STUDENT_OPTIONS = Object.entries(PEOPLE_DIRECTORY).filter(([id]) =>
   id.includes('-b001-')
 );
-
-export const CLUB_FALLBACK_IMAGES: Record<ClubCategory, string> = {
-  Technical:
-    'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?auto=format&fit=crop&w=1000&q=80',
-  Cultural:
-    'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=1000&q=80',
-  Sports:
-    'https://images.unsplash.com/photo-1461896836934-ffe607ba8211?auto=format&fit=crop&w=1000&q=80',
-  'Professional Societies':
-    'https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&w=1000&q=80',
-};
-
-export const WARM_BANNER_PRESETS: Array<{ label: string; url: string }> = [
-  {
-    label: 'Editorial Library',
-    url: 'https://images.unsplash.com/photo-1507842217343-583bb7270b66?auto=format&fit=crop&w=1000&q=80',
-  },
-  {
-    label: 'Coding Studio',
-    url: 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?auto=format&fit=crop&w=1000&q=80',
-  },
-  {
-    label: 'Cultural Stage',
-    url: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=1000&q=80',
-  },
-  {
-    label: 'Athletics Track',
-    url: 'https://images.unsplash.com/photo-1461896836934-ffe607ba8211?auto=format&fit=crop&w=1000&q=80',
-  },
-];

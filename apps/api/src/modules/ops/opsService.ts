@@ -18,9 +18,9 @@ function todayIsoDate(): string {
 export interface OpsOverviewResult {
   kpis: {
     departments: number;
+    programs: number;
     active_batches: number;
     courses: number;
-    clubs: number;
   };
   department_summaries: Array<{
     id: string;
@@ -31,38 +31,21 @@ export interface OpsOverviewResult {
     batch_count: number;
     course_count: number;
   }>;
-  recent_club_activities: Array<{
-    id: string;
-    title: string;
-    activity_type: string;
-    activity_date: string;
-    student_user_id: string;
-    club_id: string | null;
-    club_name: string | null;
-    verified_by: string | null;
-    created_at: string;
-  }>;
+  upcoming_holidays: Holiday[];
 }
 
 export async function getOverview(ctx: RequestContext): Promise<OpsOverviewResult> {
   const sb = ctx.userClient;
-  const [deptsRes, progsRes, batchesRes, coursesRes, clubsRes, actsRes] =
+  const [deptsRes, progsRes, batchesRes, coursesRes, holidaysRes] =
     await Promise.all([
       sb.from('departments').select('id, name, code, hod_user_id').order('name'),
       sb.from('programs').select('id, department_id'),
       sb.from('batches').select('id, program_id'),
       sb.from('courses').select('id, department_id'),
-      sb.from('clubs').select('id, name'),
-      sb
-        .from('student_activity_logs')
-        .select(
-          'id, title, activity_type, activity_date, student_user_id, club_id, verified_by, created_at'
-        )
-        .order('activity_date', { ascending: false })
-        .limit(10),
+      sb.from('holidays').select('*').order('holiday_date').limit(10),
     ]);
 
-  for (const res of [deptsRes, progsRes, batchesRes, coursesRes, clubsRes, actsRes]) {
+  for (const res of [deptsRes, progsRes, batchesRes, coursesRes, holidaysRes]) {
     if (res.error) throw mapDatabaseError(res.error);
   }
 
@@ -70,9 +53,7 @@ export async function getOverview(ctx: RequestContext): Promise<OpsOverviewResul
   const programs = progsRes.data ?? [];
   const batches = batchesRes.data ?? [];
   const courses = coursesRes.data ?? [];
-  const clubs = clubsRes.data ?? [];
-  const activities = actsRes.data ?? [];
-  const clubMap = new Map(clubs.map((c) => [c.id as string, c.name as string]));
+  const holidays = (holidaysRes.data ?? []) as Holiday[];
 
   const department_summaries = departments.map((dept) => {
     const deptProgramIds = new Set(
@@ -92,22 +73,12 @@ export async function getOverview(ctx: RequestContext): Promise<OpsOverviewResul
   return {
     kpis: {
       departments: departments.length,
+      programs: programs.length,
       active_batches: batches.length,
       courses: courses.length,
-      clubs: clubs.length,
     },
     department_summaries,
-    recent_club_activities: activities.map((a) => ({
-      id: a.id as string,
-      title: a.title as string,
-      activity_type: a.activity_type as string,
-      activity_date: a.activity_date as string,
-      student_user_id: a.student_user_id as string,
-      club_id: (a.club_id as string | null) ?? null,
-      club_name: a.club_id ? (clubMap.get(a.club_id as string) ?? null) : null,
-      verified_by: (a.verified_by as string | null) ?? null,
-      created_at: a.created_at as string,
-    })),
+    upcoming_holidays: holidays,
   };
 }
 

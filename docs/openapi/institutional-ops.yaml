@@ -20,8 +20,6 @@ tags:
   - name: Enrollments
   - name: Academic Terms
   - name: Holidays
-  - name: Clubs
-  - name: Student Activities
 
 paths:
   /health:
@@ -470,231 +468,6 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
-  /api/clubs:
-    get:
-      tags: [Clubs]
-      summary: List campus clubs
-      parameters:
-        - name: category
-          in: query
-          schema:
-            type: string
-            enum: [Technical, Cultural, Sports, Professional Societies]
-      responses:
-        '200':
-          description: Array of clubs
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  data:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/Club'
-    post:
-      tags: [Clubs]
-      summary: Create a club (institution_admin only)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CreateClubInput'
-      responses:
-        '201':
-          description: Created club
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  data:
-                    $ref: '#/components/schemas/Club'
-
-  /api/clubs/{id}:
-    get:
-      tags: [Clubs]
-      summary: Get club details and memberships
-      parameters:
-        - $ref: '#/components/parameters/UuidId'
-      responses:
-        '200':
-          description: Club with memberships
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  data:
-                    allOf:
-                      - $ref: '#/components/schemas/Club'
-                      - type: object
-                        properties:
-                          memberships:
-                            type: array
-                            items:
-                              $ref: '#/components/schemas/ClubMembership'
-    patch:
-      tags: [Clubs]
-      summary: Update club (institution_admin, faculty_coordinator, or active president/vice_president)
-      parameters:
-        - $ref: '#/components/parameters/UuidId'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UpdateClubInput'
-      responses:
-        '200':
-          description: Updated club
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  data:
-                    $ref: '#/components/schemas/Club'
-
-  /api/clubs/{id}/join:
-    post:
-      tags: [Clubs]
-      summary: Request to join a club (creates pending membership)
-      parameters:
-        - $ref: '#/components/parameters/UuidId'
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                student_user_id:
-                  type: string
-                  format: uuid
-      responses:
-        '201':
-          description: Membership request created
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  data:
-                    $ref: '#/components/schemas/ClubMembership'
-        '409':
-          $ref: '#/components/responses/Conflict'
-
-  /api/clubs/{id}/members/{membershipId}:
-    patch:
-      tags: [Clubs]
-      summary: Approve member or assign president/vice_president role
-      parameters:
-        - $ref: '#/components/parameters/UuidId'
-        - name: membershipId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                role:
-                  type: string
-                  enum: [member, vice_president, president]
-                status:
-                  type: string
-                  enum: [pending, active]
-      responses:
-        '200':
-          description: Updated membership
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  data:
-                    $ref: '#/components/schemas/ClubMembership'
-
-  /api/clubs/{id}/activities:
-    get:
-      tags: [Clubs]
-      summary: List activity logs for a club
-      parameters:
-        - $ref: '#/components/parameters/UuidId'
-      responses:
-        '200':
-          description: Array of student activity logs
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  data:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/StudentActivityLog'
-    post:
-      tags: [Clubs]
-      summary: Log a verified club activity (institution_admin, faculty_coordinator, or active president/vice_president)
-      parameters:
-        - $ref: '#/components/parameters/UuidId'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CreateActivityInput'
-      responses:
-        '201':
-          description: Created student activity log
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  data:
-                    $ref: '#/components/schemas/StudentActivityLog'
-
-  /api/ops/students/{studentId}/activities:
-    get:
-      tags: [Student Activities]
-      summary: Get student activity feed for Student Profile Activities tab
-      parameters:
-        - name: studentId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-      responses:
-        '200':
-          description: Student activity logs enriched with club name and category
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  data:
-                    type: array
-                    items:
-                      allOf:
-                        - $ref: '#/components/schemas/StudentActivityLog'
-                        - type: object
-                          properties:
-                            club_name:
-                              type: string
-                              nullable: true
-                            club_category:
-                              type: string
-                              nullable: true
-
 components:
   securitySchemes:
     bearerAuth:
@@ -916,87 +689,6 @@ components:
         holiday_date: { type: string, format: date }
         title: { type: string }
 
-    Club:
-      type: object
-      required: [id, tenant_id, name, category, created_at]
-      properties:
-        id: { type: string, format: uuid }
-        tenant_id: { type: string, format: uuid }
-        name: { type: string }
-        category:
-          type: string
-          enum: [Technical, Cultural, Sports, Professional Societies]
-        description: { type: string, nullable: true }
-        banner_url: { type: string, format: uri, nullable: true }
-        faculty_coordinator_id: { type: string, format: uuid, nullable: true }
-        created_at: { type: string, format: date-time }
-
-    CreateClubInput:
-      type: object
-      required: [name, category]
-      properties:
-        name: { type: string }
-        category:
-          type: string
-          enum: [Technical, Cultural, Sports, Professional Societies]
-        description: { type: string, nullable: true }
-        banner_url: { type: string, format: uri, nullable: true }
-        faculty_coordinator_id: { type: string, format: uuid, nullable: true }
-
-    UpdateClubInput:
-      type: object
-      properties:
-        name: { type: string }
-        category:
-          type: string
-          enum: [Technical, Cultural, Sports, Professional Societies]
-        description: { type: string, nullable: true }
-        banner_url: { type: string, format: uri, nullable: true }
-        faculty_coordinator_id: { type: string, format: uuid, nullable: true }
-
-    ClubMembership:
-      type: object
-      required: [id, tenant_id, club_id, student_user_id, role, status, joined_at]
-      properties:
-        id: { type: string, format: uuid }
-        tenant_id: { type: string, format: uuid }
-        club_id: { type: string, format: uuid }
-        student_user_id: { type: string, format: uuid }
-        role:
-          type: string
-          enum: [member, vice_president, president]
-        status:
-          type: string
-          enum: [pending, active]
-        joined_at: { type: string, format: date-time }
-
-    StudentActivityLog:
-      type: object
-      required: [id, tenant_id, student_user_id, title, activity_type, activity_date, created_at]
-      properties:
-        id: { type: string, format: uuid }
-        tenant_id: { type: string, format: uuid }
-        student_user_id: { type: string, format: uuid }
-        club_id: { type: string, format: uuid, nullable: true }
-        title: { type: string }
-        activity_type:
-          type: string
-          enum: [Workshop, Hackathon, Seminar, Volunteering]
-        activity_date: { type: string, format: date }
-        verified_by: { type: string, format: uuid, nullable: true }
-        created_at: { type: string, format: date-time }
-
-    CreateActivityInput:
-      type: object
-      required: [student_user_id, title, activity_type, activity_date]
-      properties:
-        student_user_id: { type: string, format: uuid }
-        title: { type: string }
-        activity_type:
-          type: string
-          enum: [Workshop, Hackathon, Seminar, Volunteering]
-        activity_date: { type: string, format: date }
-
     OpsOverview:
       type: object
       properties:
@@ -1004,9 +696,9 @@ components:
           type: object
           properties:
             departments: { type: integer }
+            programs: { type: integer }
             active_batches: { type: integer }
             courses: { type: integer }
-            clubs: { type: integer }
         department_summaries:
           type: array
           items:
@@ -1019,17 +711,7 @@ components:
               program_count: { type: integer }
               batch_count: { type: integer }
               course_count: { type: integer }
-        recent_club_activities:
+        upcoming_holidays:
           type: array
           items:
-            type: object
-            properties:
-              id: { type: string, format: uuid }
-              title: { type: string }
-              activity_type: { type: string }
-              activity_date: { type: string, format: date }
-              student_user_id: { type: string, format: uuid }
-              club_id: { type: string, format: uuid, nullable: true }
-              club_name: { type: string, nullable: true }
-              verified_by: { type: string, format: uuid, nullable: true }
-              created_at: { type: string, format: date-time }
+            $ref: '#/components/schemas/Holiday'

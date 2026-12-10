@@ -7,9 +7,6 @@ import { LoginPage } from './modules/auth/LoginPage';
 import { ResetPasswordPage } from './modules/auth/ResetPasswordPage';
 import { RouteGuard } from './modules/auth/RouteGuard';
 import { PlatformAdminPage } from './modules/admin/PlatformAdminPage';
-import { ClubDetailPage } from './modules/clubs/ClubDetailPage';
-import { ClubsPage } from './modules/clubs/ClubsPage';
-import { EventBridgePage } from './modules/clubs/EventBridgePage';
 import { DashboardPage } from './modules/dashboard/DashboardPage';
 import { ForbiddenPage } from './modules/dashboard/ForbiddenPage';
 import { DesignPage } from './modules/design/DesignPage';
@@ -127,17 +124,6 @@ function AuthenticatedShell() {
             </RoleRoute>
           }
         />
-        <Route
-          path="/student/clubs"
-          element={
-            <RoleRoute allowedRole="student">
-              <ClubsPage />
-            </RoleRoute>
-          }
-        />
-        <Route path="/clubs" element={<ClubsPage />} />
-        <Route path="/clubs/:id" element={<ClubDetailPage />} />
-        <Route path="/events/new" element={<EventBridgePage />} />
         <Route
           path="/placements"
           element={

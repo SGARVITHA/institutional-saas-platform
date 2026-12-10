@@ -7,7 +7,6 @@ import { ApiError, errorHandler } from './core/errors.js';
 import { requireRole } from './core/requireRole.js';
 import { getAdminClient } from './modules/admin/adminClient.js';
 import { createAdminRouter } from './modules/admin/admin.routes.js';
-import { createClubsRouter } from './modules/clubs/clubs.routes.js';
 import { createOpsRouter } from './modules/ops/ops.routes.js';
 import { ConsoleEmailProvider } from './modules/people/emailProvider.js';
 import { createPeopleRouter } from './modules/people/people.routes.js';
@@ -79,7 +78,6 @@ export function createApp(env: ApiEnv) {
   app.use('/api/admin', requireAuth, createAdminRouter(env.WEB_URL));
   app.use('/api/people', requireAuth, createPeopleRouter(new ConsoleEmailProvider()));
   app.use('/api/ops', requireAuth, createOpsRouter());
-  app.use('/api/clubs', requireAuth, createClubsRouter());
 
   app.use((_req, _res, next) => {
     next(new ApiError(404, 'NOT_FOUND', 'Endpoint not found.'));
