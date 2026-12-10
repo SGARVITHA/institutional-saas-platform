@@ -12,6 +12,9 @@ import { ForbiddenPage } from './modules/dashboard/ForbiddenPage';
 import { DesignPage } from './modules/design/DesignPage';
 import { LandingPage } from './modules/marketing/LandingPage';
 import { RequestAccessPage } from './modules/marketing/RequestAccessPage';
+import { AcademicCalendarPage } from './modules/ops/AcademicCalendarPage';
+import { AcademicStructurePage } from './modules/ops/AcademicStructurePage';
+import { OperationsOverviewPage } from './modules/ops/OperationsOverviewPage';
 import { CsvImportPage } from './modules/people/CsvImportPage';
 import { PeoplePage } from './modules/people/PeoplePage';
 import { ProfilePage } from './modules/profile/ProfilePage';
@@ -78,10 +81,30 @@ function AuthenticatedShell() {
           }
         />
         <Route
+          path="/admin/academic"
+          element={
+            <RoleRoute allowedRole="institution_admin">
+              <OperationsOverviewPage />
+            </RoleRoute>
+          }
+        />
+        <Route path="/operations" element={<OperationsOverviewPage />} />
+        <Route path="/operations/structure" element={<AcademicStructurePage />} />
+        <Route path="/operations/departments/:id" element={<AcademicStructurePage />} />
+        <Route path="/operations/calendar" element={<AcademicCalendarPage />} />
+        <Route
           path="/hod"
           element={
             <RoleRoute allowedRole="hod">
               <DashboardPage userRole="hod" />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/hod/department"
+          element={
+            <RoleRoute allowedRole="hod">
+              <AcademicStructurePage />
             </RoleRoute>
           }
         />
