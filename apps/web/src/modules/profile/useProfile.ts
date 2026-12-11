@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { UserRole } from '../../shared/types';
 import { useAuth } from '../auth/AuthProvider';
+import { isDevPreviewActive } from '../auth/devPreview';
 
 const API_BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:4000';
 
@@ -47,6 +48,13 @@ export function useProfile() {
   const fetchMe = useCallback(async () => {
     const token = session?.access_token;
     if (!token) {
+      setLoading(false);
+      return;
+    }
+
+    if (import.meta.env.DEV && isDevPreviewActive()) {
+      setMe(null);
+      setError(null);
       setLoading(false);
       return;
     }

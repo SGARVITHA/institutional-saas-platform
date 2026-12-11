@@ -5,6 +5,7 @@ import { Card } from '../../shared/components/Card';
 import { FormField } from '../../shared/components/FormField';
 import { TextInput } from '../../shared/components/TextInput';
 import { Toast } from '../../shared/components/Toast';
+import { isSupabaseConfigured } from './devPreview';
 import { supabase } from './supabase';
 
 export function ForgotPasswordPage() {
@@ -16,6 +17,10 @@ export function ForgotPasswordPage() {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
+    if (!isSupabaseConfigured()) {
+      setError('Supabase environment variables are not configured in apps/web/.env.');
+      return;
+    }
     setLoading(true);
     try {
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {

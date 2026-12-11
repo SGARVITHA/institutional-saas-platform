@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useProfile } from '../../modules/profile/useProfile';
 import { ROLE_META } from '../fakeData';
-import { getNavForRole } from '../navigation';
+import { getNavForRole, getStudentPlacementNav } from '../navigation';
 import type { UserRole } from '../types';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
@@ -12,12 +13,15 @@ export interface AppShellProps {
 }
 
 export function AppShell({ role, children }: AppShellProps) {
+  const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
   const roleMeta = ROLE_META[role];
-  const navItems = getNavForRole(role);
+  const isStudentPlacements =
+    role === 'student' && location.pathname.startsWith('/student/placements');
+  const navItems = isStudentPlacements ? getStudentPlacementNav() : getNavForRole(role);
   const { profile } = useProfile();
 
   return (

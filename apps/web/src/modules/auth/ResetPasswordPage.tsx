@@ -5,6 +5,7 @@ import { Card } from '../../shared/components/Card';
 import { FormField } from '../../shared/components/FormField';
 import { TextInput } from '../../shared/components/TextInput';
 import { Toast } from '../../shared/components/Toast';
+import { isSupabaseConfigured } from './devPreview';
 import { supabase } from './supabase';
 
 export function ResetPasswordPage() {
@@ -20,6 +21,11 @@ export function ResetPasswordPage() {
 
     if (password !== confirmPassword) {
       setError('Passwords do not match.');
+      return;
+    }
+
+    if (!isSupabaseConfigured()) {
+      setError('Supabase environment variables are not configured in apps/web/.env.');
       return;
     }
 

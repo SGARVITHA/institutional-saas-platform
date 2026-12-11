@@ -27,6 +27,12 @@ export function LandingHeader() {
           >
             Modules
           </a>
+          <Link
+            to="/placements-portal"
+            className="text-[14px] font-medium text-terracotta-600 hover:underline transition-colors"
+          >
+            Placements
+          </Link>
           <a
             href="#how-it-works"
             className="text-[14px] font-medium text-text-2 hover:text-text transition-colors"

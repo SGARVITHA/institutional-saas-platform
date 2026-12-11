@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getNavForRole } from '../navigation';
+import { getNavForRole, getStudentPlacementNav } from '../navigation';
 
 describe('Role navigation table', () => {
   it('returns only institution_admin items', () => {
@@ -44,13 +44,26 @@ describe('Role navigation table', () => {
     ]);
   });
 
-  it('returns only placement_officer items', () => {
+  it('returns dedicated placement_officer items', () => {
     expect(getNavForRole('placement_officer').map((i) => i.label)).toEqual([
-      'Home',
-      'Drives',
+      'Placement Overview',
       'Companies',
+      'Placement Drives',
+      'Eligibility Pool',
       'Applications',
-      'Analytics',
+      'Interviews',
+      'Offers',
+      'Analytics & Reports',
+    ]);
+  });
+
+  it('returns placement-only navigation for student placements interface', () => {
+    expect(getStudentPlacementNav().map((i) => i.label)).toEqual([
+      'Opportunities',
+      'My Applications',
+      'My Interviews',
+      'My Offers',
+      'Placement Profile',
     ]);
   });
 });

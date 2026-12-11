@@ -19,7 +19,10 @@ export type NavIconName =
   | 'profile'
   | 'drives'
   | 'companies'
-  | 'applications';
+  | 'applications'
+  | 'eligibility'
+  | 'interviews'
+  | 'offers';
 
 export interface RoleNavItem {
   id: string;
@@ -199,6 +202,7 @@ export const NAV_ITEMS: RoleNavItem[] = [
     href: '/student/placements',
     icon: 'placements',
     roles: ['student'],
+    implemented: true,
   },
   {
     id: 'student-profile',
@@ -209,18 +213,11 @@ export const NAV_ITEMS: RoleNavItem[] = [
   },
   {
     id: 'placement-home',
-    label: 'Home',
+    label: 'Placement Overview',
     href: '/placements',
     icon: 'home',
     roles: ['placement_officer'],
     implemented: true,
-  },
-  {
-    id: 'placement-drives',
-    label: 'Drives',
-    href: '/placements/drives',
-    icon: 'drives',
-    roles: ['placement_officer'],
   },
   {
     id: 'placement-companies',
@@ -228,6 +225,23 @@ export const NAV_ITEMS: RoleNavItem[] = [
     href: '/placements/companies',
     icon: 'companies',
     roles: ['placement_officer'],
+    implemented: true,
+  },
+  {
+    id: 'placement-drives',
+    label: 'Placement Drives',
+    href: '/placements/drives',
+    icon: 'drives',
+    roles: ['placement_officer'],
+    implemented: true,
+  },
+  {
+    id: 'placement-eligibility',
+    label: 'Eligibility Pool',
+    href: '/placements/eligibility',
+    icon: 'eligibility',
+    roles: ['placement_officer'],
+    implemented: true,
   },
   {
     id: 'placement-applications',
@@ -235,16 +249,81 @@ export const NAV_ITEMS: RoleNavItem[] = [
     href: '/placements/applications',
     icon: 'applications',
     roles: ['placement_officer'],
+    implemented: true,
+  },
+  {
+    id: 'placement-interviews',
+    label: 'Interviews',
+    href: '/placements/interviews',
+    icon: 'interviews',
+    roles: ['placement_officer'],
+    implemented: true,
+  },
+  {
+    id: 'placement-offers',
+    label: 'Offers',
+    href: '/placements/offers',
+    icon: 'offers',
+    roles: ['placement_officer'],
+    implemented: true,
   },
   {
     id: 'placement-analytics',
-    label: 'Analytics',
+    label: 'Analytics & Reports',
     href: '/placements/analytics',
     icon: 'analytics',
     roles: ['placement_officer'],
+    implemented: true,
+  },
+];
+
+export const STUDENT_PLACEMENT_NAV_ITEMS: RoleNavItem[] = [
+  {
+    id: 'stu-placements-opportunities',
+    label: 'Opportunities',
+    href: '/student/placements',
+    icon: 'placements',
+    roles: ['student'],
+    implemented: true,
+  },
+  {
+    id: 'stu-placements-applications',
+    label: 'My Applications',
+    href: '/student/placements/applications',
+    icon: 'applications',
+    roles: ['student'],
+    implemented: true,
+  },
+  {
+    id: 'stu-placements-interviews',
+    label: 'My Interviews',
+    href: '/student/placements/interviews',
+    icon: 'interviews',
+    roles: ['student'],
+    implemented: true,
+  },
+  {
+    id: 'stu-placements-offers',
+    label: 'My Offers',
+    href: '/student/placements/offers',
+    icon: 'offers',
+    roles: ['student'],
+    implemented: true,
+  },
+  {
+    id: 'stu-placements-profile',
+    label: 'Placement Profile',
+    href: '/student/placements/profile',
+    icon: 'profile',
+    roles: ['student'],
+    implemented: true,
   },
 ];
 
 export function getNavForRole(role: UserRole): RoleNavItem[] {
   return NAV_ITEMS.filter((item) => item.roles.includes(role));
+}
+
+export function getStudentPlacementNav(): RoleNavItem[] {
+  return STUDENT_PLACEMENT_NAV_ITEMS;
 }

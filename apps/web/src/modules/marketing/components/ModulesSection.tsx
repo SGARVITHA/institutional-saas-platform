@@ -1,4 +1,5 @@
-import { Building2, Calendar, ClipboardCheck, ListChecks, Users } from 'lucide-react';
+import { ArrowRight, Building2, Calendar, ClipboardCheck, ListChecks, Users } from 'lucide-react';
+import { Link } from 'react-router-dom';
 
 export function ModulesSection() {
   return (
@@ -219,6 +220,15 @@ export function ModulesSection() {
                 <span className="text-[13px] text-text">Northstar Labs</span>
                 <span className="text-[13px] text-text">Vanguard Core</span>
               </div>
+            </div>
+            <div className="pt-1">
+              <Link
+                to="/placements-portal"
+                className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-terracotta-600 hover:underline"
+              >
+                Open Placements Portal
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </Link>
             </div>
           </article>
 

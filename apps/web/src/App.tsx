@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { useEffect, type ReactNode } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom';
 import { AuthProvider, useAuth } from './modules/auth/AuthProvider';
+import { setDevPreviewRole } from './modules/auth/devPreview';
 import { ClaimPage } from './modules/auth/ClaimPage';
 import { ForgotPasswordPage } from './modules/auth/ForgotPasswordPage';
 import { LoginPage } from './modules/auth/LoginPage';
@@ -14,6 +15,16 @@ import { LandingPage } from './modules/marketing/LandingPage';
 import { RequestAccessPage } from './modules/marketing/RequestAccessPage';
 import { CsvImportPage } from './modules/people/CsvImportPage';
 import { PeoplePage } from './modules/people/PeoplePage';
+import { ApplicationsPage as PlacementsApplicationsPage } from './modules/placements/ApplicationsPage';
+import { CompaniesPage as PlacementsCompaniesPage } from './modules/placements/CompaniesPage';
+import { DrivesPage as PlacementsDrivesPage } from './modules/placements/DrivesPage';
+import { EligibilityPoolPage as PlacementsEligibilityPage } from './modules/placements/EligibilityPoolPage';
+import { InterviewsPage as PlacementsInterviewsPage } from './modules/placements/InterviewsPage';
+import { OffersPage as PlacementsOffersPage } from './modules/placements/OffersPage';
+import { PlacementsEntryPage } from './modules/placements/PlacementsEntryPage';
+import { PlacementsDashboardPage } from './modules/placements/PlacementsDashboardPage';
+import { ReportsPage as PlacementsReportsPage } from './modules/placements/ReportsPage';
+import { StudentPlacementsPage } from './modules/placements/StudentPlacementsPage';
 import { ProfilePage } from './modules/profile/ProfilePage';
 import { AppShell } from './shared/components/AppShell';
 import { Skeleton } from './shared/components/Skeleton';
@@ -102,10 +113,106 @@ function AuthenticatedShell() {
           }
         />
         <Route
+          path="/student/placements"
+          element={
+            <RoleRoute allowedRole="student">
+              <StudentPlacementsPage section="opportunities" />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/student/placements/applications"
+          element={
+            <RoleRoute allowedRole="student">
+              <StudentPlacementsPage section="applications" />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/student/placements/interviews"
+          element={
+            <RoleRoute allowedRole="student">
+              <StudentPlacementsPage section="interviews" />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/student/placements/offers"
+          element={
+            <RoleRoute allowedRole="student">
+              <StudentPlacementsPage section="offers" />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/student/placements/profile"
+          element={
+            <RoleRoute allowedRole="student">
+              <StudentPlacementsPage section="profile" />
+            </RoleRoute>
+          }
+        />
+        <Route
           path="/placements"
           element={
             <RoleRoute allowedRole="placement_officer">
-              <DashboardPage userRole="placement_officer" />
+              <PlacementsDashboardPage />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/placements/companies"
+          element={
+            <RoleRoute allowedRole="placement_officer">
+              <PlacementsCompaniesPage />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/placements/drives"
+          element={
+            <RoleRoute allowedRole="placement_officer">
+              <PlacementsDrivesPage />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/placements/eligibility"
+          element={
+            <RoleRoute allowedRole="placement_officer">
+              <PlacementsEligibilityPage />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/placements/applications"
+          element={
+            <RoleRoute allowedRole="placement_officer">
+              <PlacementsApplicationsPage />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/placements/interviews"
+          element={
+            <RoleRoute allowedRole="placement_officer">
+              <PlacementsInterviewsPage />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/placements/offers"
+          element={
+            <RoleRoute allowedRole="placement_officer">
+              <PlacementsOffersPage />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/placements/analytics"
+          element={
+            <RoleRoute allowedRole="placement_officer">
+              <PlacementsReportsPage />
             </RoleRoute>
           }
         />
@@ -142,12 +249,37 @@ function PublicHomeRoute() {
   return <LandingPage />;
 }
 
+function DevPreviewEntry() {
+  const { target } = useParams<{ target: string }>();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!import.meta.env.DEV) {
+      navigate('/', { replace: true });
+      return;
+    }
+    if (target === 'student') {
+      setDevPreviewRole('student');
+      navigate('/student/placements', { replace: true });
+      return;
+    }
+    setDevPreviewRole('placement_officer');
+    navigate('/placements', { replace: true });
+  }, [navigate, target]);
+
+  return null;
+}
+
 export function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<PublicHomeRoute />} />
+          <Route path="/placements-portal" element={<PlacementsEntryPage />} />
+          {import.meta.env.DEV && (
+            <Route path="/dev-preview/:target" element={<DevPreviewEntry />} />
+          )}
           <Route path="/request-access" element={<RequestAccessPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/claim" element={<ClaimPage />} />
