@@ -11,5 +11,8 @@
     "lint": "npm run lint --workspace=apps/web",
     "format": "prettier --write \"apps/web/src/**/*.{ts,tsx,css}\"",
     "format:check": "prettier --check \"apps/web/src/**/*.{ts,tsx,css}\""
+  },
+  "devDependencies": {
+    "supabase": "^3.6.0"
   }
 }

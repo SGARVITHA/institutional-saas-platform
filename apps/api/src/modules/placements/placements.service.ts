@@ -75,15 +75,53 @@ interface RuleRow {
 interface StudentProfileRow {
   id: string;
   user_id: string;
-  roll_number: string;
-  department: string;
-  program: string;
-  batch: string;
-  graduation_year: number;
-  cgpa: number;
+  enrollment_id?: string | null;
+  roll_number: string | null;
+  department: string | null;
+  program: string | null;
+  batch: string | null;
+  graduation_year: number | null;
+  cgpa: number | null;
   active_backlogs: number;
   academic_standing: 'good' | 'probation';
   resume_url: string | null;
+}
+
+interface EnrollmentRow {
+  id: string;
+  student_user_id: string;
+  batch_id: string;
+  roll_number: string;
+  cgpa: number | null;
+  created_at?: string;
+}
+
+interface BatchRow {
+  id: string;
+  program_id: string;
+  name: string;
+  academic_year: string;
+  semester: number;
+  section: string;
+}
+
+interface ProgramRow {
+  id: string;
+  department_id: string;
+  name: string;
+  degree_type: string;
+  duration_years: number;
+}
+
+interface DepartmentRow {
+  id: string;
+  name: string;
+  code: string;
+}
+
+interface ResolvedStudentAcademic extends StudentAcademicRecord {
+  enrollmentId: string | null;
+  academicSource: 'institutional_ops' | 'placement_profile';
 }
 
 interface ApplicationRow {
@@ -206,16 +244,37 @@ function mapDrive(row: DriveRow, rule?: RuleRow, companyName?: string) {
   };
 }
 
-function mapStudentProfile(row: StudentProfileRow, fullName?: string): StudentAcademicRecord {
+function parseGraduationYear(academicYear?: string | null, fallback?: number | null): number {
+  if (fallback !== null && fallback !== undefined) {
+    return fallback;
+  }
+  if (academicYear) {
+    const match = academicYear.match(/(\d{4})\s*$/);
+    if (match) {
+      return Number(match[1]);
+    }
+  }
+  return new Date().getFullYear();
+}
+
+function isMissingAcademicRelation(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const code = (error as { code?: string }).code;
+  return code === '42P01' || code === 'PGRST205';
+}
+
+function mapStudentProfile(row: StudentProfileRow, fullName?: string): ResolvedStudentAcademic {
   return {
     userId: row.user_id,
+    enrollmentId: row.enrollment_id ?? null,
+    academicSource: 'placement_profile',
     fullName: fullName ?? 'Student',
-    rollNumber: row.roll_number,
-    department: row.department,
-    program: row.program,
-    batch: row.batch,
-    graduationYear: row.graduation_year,
-    cgpa: Number(row.cgpa),
+    rollNumber: row.roll_number ?? '',
+    department: row.department ?? 'General',
+    program: row.program ?? 'General',
+    batch: row.batch ?? 'General',
+    graduationYear: row.graduation_year ?? new Date().getFullYear(),
+    cgpa: row.cgpa !== null && row.cgpa !== undefined ? Number(row.cgpa) : 0,
     activeBacklogs: row.active_backlogs,
     academicStanding: row.academic_standing,
     resumeUrl: row.resume_url,
@@ -267,6 +326,156 @@ async function fetchPeopleNameMap(ctx: RequestContext): Promise<Map<string, stri
     .select('id, full_name, role');
   if (error) throw error;
   return new Map(((data ?? []) as PersonRow[]).map((p) => [p.id, p.full_name]));
+}
+
+async function fetchInstitutionalEnrollmentsMap(
+  ctx: RequestContext,
+  studentUserId?: string
+): Promise<
+  Map<
+    string,
+    {
+      enrollmentId: string;
+      rollNumber: string;
+      cgpa: number | null;
+      batch: string;
+      academicYear: string;
+      program: string;
+      department: string;
+      semester: number;
+    }
+  >
+> {
+  const enrollmentQuery = ctx.userClient
+    .from('student_enrollments')
+    .select('id, student_user_id, batch_id, roll_number, cgpa, created_at');
+  const { data: enrollmentsData, error: enrollmentsError } = studentUserId
+    ? await enrollmentQuery.eq('student_user_id', studentUserId)
+    : await enrollmentQuery;
+
+  if (enrollmentsError) {
+    if (isMissingAcademicRelation(enrollmentsError)) {
+      return new Map();
+    }
+    throw enrollmentsError;
+  }
+
+  const enrollments = (enrollmentsData ?? []) as EnrollmentRow[];
+  if (enrollments.length === 0) {
+    return new Map();
+  }
+
+  const [batchesRes, programsRes, departmentsRes] = await Promise.all([
+    ctx.userClient.from('batches').select('id, program_id, name, academic_year, semester, section'),
+    ctx.userClient.from('programs').select('id, department_id, name, degree_type, duration_years'),
+    ctx.userClient.from('departments').select('id, name, code'),
+  ]);
+
+  if (batchesRes.error) {
+    if (isMissingAcademicRelation(batchesRes.error)) return new Map();
+    throw batchesRes.error;
+  }
+  if (programsRes.error) {
+    if (isMissingAcademicRelation(programsRes.error)) return new Map();
+    throw programsRes.error;
+  }
+  if (departmentsRes.error) {
+    if (isMissingAcademicRelation(departmentsRes.error)) return new Map();
+    throw departmentsRes.error;
+  }
+
+  const batchMap = new Map(((batchesRes.data ?? []) as BatchRow[]).map((b) => [b.id, b]));
+  const programMap = new Map(((programsRes.data ?? []) as ProgramRow[]).map((p) => [p.id, p]));
+  const departmentMap = new Map(((departmentsRes.data ?? []) as DepartmentRow[]).map((d) => [d.id, d]));
+
+  // Pick the latest enrollment (highest semester, then created_at) per student_user_id
+  const sorted = [...enrollments].sort((a, b) => {
+    const semA = batchMap.get(a.batch_id)?.semester ?? 0;
+    const semB = batchMap.get(b.batch_id)?.semester ?? 0;
+    if (semB !== semA) return semB - semA;
+    return String(b.created_at ?? '').localeCompare(String(a.created_at ?? ''));
+  });
+
+  const resolved = new Map<
+    string,
+    {
+      enrollmentId: string;
+      rollNumber: string;
+      cgpa: number | null;
+      batch: string;
+      academicYear: string;
+      program: string;
+      department: string;
+      semester: number;
+    }
+  >();
+
+  for (const enr of sorted) {
+    if (resolved.has(enr.student_user_id)) continue;
+    const batch = batchMap.get(enr.batch_id);
+    const program = batch ? programMap.get(batch.program_id) : undefined;
+    const dept = program ? departmentMap.get(program.department_id) : undefined;
+    resolved.set(enr.student_user_id, {
+      enrollmentId: enr.id,
+      rollNumber: enr.roll_number,
+      cgpa: enr.cgpa !== null && enr.cgpa !== undefined ? Number(enr.cgpa) : null,
+      batch: batch?.name || batch?.academic_year || 'General',
+      academicYear: batch?.academic_year ?? '',
+      program: program?.name || program?.degree_type || 'General',
+      department: dept?.code?.trim() || dept?.name || 'General',
+      semester: batch?.semester ?? 0,
+    });
+  }
+
+  return resolved;
+}
+
+async function resolveStudentAcademicRecords(
+  ctx: RequestContext,
+  studentUserId?: string
+): Promise<ResolvedStudentAcademic[]> {
+  const profileQuery = ctx.userClient.from('placement_student_profiles').select('*');
+  const [profilesRes, enrollmentsMap, names] = await Promise.all([
+    studentUserId
+      ? profileQuery.eq('user_id', studentUserId)
+      : profileQuery.order('roll_number'),
+    fetchInstitutionalEnrollmentsMap(ctx, studentUserId),
+    fetchPeopleNameMap(ctx),
+  ]);
+
+  if (profilesRes.error) throw profilesRes.error;
+
+  const profileByUser = new Map(
+    ((profilesRes.data ?? []) as StudentProfileRow[]).map((p) => [p.user_id, p])
+  );
+  const allUserIds = Array.from(new Set([...profileByUser.keys(), ...enrollmentsMap.keys()]));
+
+  const records: ResolvedStudentAcademic[] = [];
+  for (const uid of allUserIds) {
+    const profile = profileByUser.get(uid);
+    const enrollment = enrollmentsMap.get(uid);
+    if (enrollment) {
+      records.push({
+        userId: uid,
+        enrollmentId: profile?.enrollment_id ?? enrollment.enrollmentId,
+        academicSource: 'institutional_ops',
+        fullName: names.get(uid) ?? 'Student',
+        rollNumber: enrollment.rollNumber || profile?.roll_number || '',
+        department: enrollment.department || profile?.department || 'General',
+        program: enrollment.program || profile?.program || 'General',
+        batch: enrollment.batch || profile?.batch || 'General',
+        graduationYear: parseGraduationYear(enrollment.academicYear, profile?.graduation_year),
+        cgpa: enrollment.cgpa ?? (profile?.cgpa !== null && profile?.cgpa !== undefined ? Number(profile.cgpa) : 0),
+        activeBacklogs: profile?.active_backlogs ?? 0,
+        academicStanding: profile?.academic_standing ?? 'good',
+        resumeUrl: profile?.resume_url ?? null,
+      });
+    } else if (profile) {
+      records.push(mapStudentProfile(profile, names.get(uid)));
+    }
+  }
+
+  return records.sort((a, b) => a.rollNumber.localeCompare(b.rollNumber));
 }
 
 export async function listCompanies(ctx: RequestContext) {
@@ -360,23 +569,16 @@ export async function listDrives(ctx: RequestContext) {
   );
 
   if (ctx.role === 'student') {
-    const [profileRes, offersRes] = await Promise.all([
-      ctx.userClient
-        .from('placement_student_profiles')
-        .select('*')
-        .eq('user_id', ctx.userId)
-        .maybeSingle(),
+    const [students, offersRes] = await Promise.all([
+      resolveStudentAcademicRecords(ctx, ctx.userId),
       ctx.userClient
         .from('placement_offers')
         .select('id, status')
         .eq('student_user_id', ctx.userId),
     ]);
-    if (profileRes.error) throw profileRes.error;
     if (offersRes.error) throw offersRes.error;
 
-    const studentProfile = profileRes.data
-      ? mapStudentProfile(profileRes.data as StudentProfileRow)
-      : null;
+    const studentProfile = students[0] ?? null;
     const isPlaced = ((offersRes.data ?? []) as Array<{ status: string }>).some(
       (o) => o.status === 'accepted'
     );
@@ -400,6 +602,16 @@ export async function createDrive(
   ctx: RequestContext,
   input: z.infer<typeof createDriveSchema>
 ) {
+  const { data: company, error: companyErr } = await ctx.userClient
+    .from('placement_companies')
+    .select('id')
+    .eq('id', input.companyId)
+    .maybeSingle();
+  if (companyErr) throw companyErr;
+  if (!company) {
+    throw new ApiError(404, 'NOT_FOUND', 'Company not found in your institution.');
+  }
+
   const { data: drive, error: driveError } = await ctx.userClient
     .from('placement_drives')
     .insert({
@@ -492,6 +704,7 @@ export async function updateDrive(
       .from('placement_eligibility_rules')
       .upsert(
         {
+          tenant_id: ctx.tenantId,
           drive_id: driveId,
           min_cgpa: input.eligibility.minCgpa,
           max_active_backlogs: input.eligibility.maxActiveBacklogs,
@@ -502,7 +715,7 @@ export async function updateDrive(
           allow_already_placed: input.eligibility.allowAlreadyPlaced,
           additional_requirements: input.eligibility.additionalRequirements || null,
         },
-        { onConflict: 'drive_id' }
+        { onConflict: 'tenant_id,drive_id' }
       )
       .select('*')
       .single();
@@ -522,18 +735,16 @@ export async function updateDrive(
 }
 
 export async function getDriveEligibilityPool(ctx: RequestContext, driveId: string) {
-  const [driveRes, ruleRes, profilesRes, offersRes, names] = await Promise.all([
+  const [driveRes, ruleRes, students, offersRes] = await Promise.all([
     ctx.userClient.from('placement_drives').select('id, title').eq('id', driveId).maybeSingle(),
     ctx.userClient.from('placement_eligibility_rules').select('*').eq('drive_id', driveId).maybeSingle(),
-    ctx.userClient.from('placement_student_profiles').select('*').order('roll_number'),
+    resolveStudentAcademicRecords(ctx),
     ctx.userClient.from('placement_offers').select('student_user_id, status'),
-    fetchPeopleNameMap(ctx),
   ]);
 
   if (driveRes.error) throw driveRes.error;
   if (!driveRes.data) throw new ApiError(404, 'NOT_FOUND', 'Placement drive not found.');
   if (ruleRes.error) throw ruleRes.error;
-  if (profilesRes.error) throw profilesRes.error;
   if (offersRes.error) throw offersRes.error;
 
   const rule = mapRule((ruleRes.data as RuleRow | null) ?? undefined);
@@ -543,22 +754,14 @@ export async function getDriveEligibilityPool(ctx: RequestContext, driveId: stri
       .map((o) => o.student_user_id)
   );
 
-  return ((profilesRes.data ?? []) as StudentProfileRow[]).map((row) => {
-    const student = mapStudentProfile(row, names.get(row.user_id));
-    const evaluation = evaluateEligibility(student, rule, placedUserIds.has(row.user_id));
+  return students.map((student) => {
+    const evaluation = evaluateEligibility(student, rule, placedUserIds.has(student.userId));
     return { student, evaluation };
   });
 }
 
 export async function listStudentProfiles(ctx: RequestContext) {
-  const [profilesRes, names] = await Promise.all([
-    ctx.userClient.from('placement_student_profiles').select('*').order('roll_number'),
-    fetchPeopleNameMap(ctx),
-  ]);
-  if (profilesRes.error) throw profilesRes.error;
-  return ((profilesRes.data ?? []) as StudentProfileRow[]).map((row) =>
-    mapStudentProfile(row, names.get(row.user_id))
-  );
+  return resolveStudentAcademicRecords(ctx);
 }
 
 export async function upsertStudentProfile(
@@ -566,27 +769,43 @@ export async function upsertStudentProfile(
   userId: string,
   input: z.infer<typeof upsertStudentProfileSchema>
 ) {
+  const enrollmentsMap = await fetchInstitutionalEnrollmentsMap(ctx, userId);
+  const enrollment = enrollmentsMap.get(userId);
+  const resolvedEnrollmentId = input.enrollmentId ?? enrollment?.enrollmentId ?? null;
+
+  const payload: Record<string, unknown> = {
+    tenant_id: ctx.tenantId,
+    user_id: userId,
+    enrollment_id: resolvedEnrollmentId,
+    active_backlogs: input.activeBacklogs,
+    academic_standing: input.academicStanding,
+    resume_url: input.resumeUrl || null,
+    graduation_year: input.graduationYear ?? null,
+    created_by: ctx.userId,
+  };
+
+  // Avoid storing duplicate authoritative academic fields when institutional enrollment exists
+  if (!resolvedEnrollmentId) {
+    payload.roll_number = input.rollNumber ?? null;
+    payload.department = input.department ?? null;
+    payload.program = input.program ?? null;
+    payload.batch = input.batch ?? null;
+    payload.cgpa = input.cgpa ?? null;
+  }
+
   const { data, error } = await ctx.userClient
     .from('placement_student_profiles')
-    .upsert(
-      {
-        user_id: userId,
-        roll_number: input.rollNumber,
-        department: input.department,
-        program: input.program,
-        batch: input.batch,
-        graduation_year: input.graduationYear,
-        cgpa: input.cgpa,
-        active_backlogs: input.activeBacklogs,
-        academic_standing: input.academicStanding,
-        resume_url: input.resumeUrl || null,
-        created_by: ctx.userId,
-      },
-      { onConflict: 'tenant_id,user_id' }
-    )
+    .upsert(payload, { onConflict: 'tenant_id,user_id' })
     .select('*')
     .single();
-  if (error) throw error;
+  if (error) {
+    if ((error as { code?: string }).code === '23503') {
+      throw new ApiError(404, 'NOT_FOUND', 'Student membership not found in your institution.');
+    }
+    throw error;
+  }
+  const resolved = await resolveStudentAcademicRecords(ctx, userId);
+  if (resolved[0]) return resolved[0];
   const names = await fetchPeopleNameMap(ctx);
   return mapStudentProfile(data as StudentProfileRow, names.get(userId));
 }
@@ -599,15 +818,35 @@ export async function updateOwnResume(ctx: RequestContext, resumeUrl: string) {
     .select('*')
     .maybeSingle();
   if (error) throw error;
+
   if (!data) {
-    throw new ApiError(
-      404,
-      'PROFILE_NOT_FOUND',
-      'Placement academic profile not initialized. Contact Placement Officer.'
-    );
+    const enrollmentsMap = await fetchInstitutionalEnrollmentsMap(ctx, ctx.userId);
+    const enrollment = enrollmentsMap.get(ctx.userId);
+    if (!enrollment) {
+      throw new ApiError(
+        404,
+        'PROFILE_NOT_FOUND',
+        'Placement academic profile not initialized. Contact Placement Officer.'
+      );
+    }
+
+    const { error: insertErr } = await ctx.userClient
+      .from('placement_student_profiles')
+      .insert({
+        tenant_id: ctx.tenantId,
+        user_id: ctx.userId,
+        enrollment_id: enrollment.enrollmentId,
+        resume_url: resumeUrl || null,
+        created_by: ctx.userId,
+      })
+      .select('*')
+      .single();
+    if (insertErr) throw insertErr;
   }
-  const names = await fetchPeopleNameMap(ctx);
-  return mapStudentProfile(data as StudentProfileRow, names.get(ctx.userId));
+
+  const resolved = await resolveStudentAcademicRecords(ctx, ctx.userId);
+  if (resolved[0]) return resolved[0];
+  throw new ApiError(404, 'PROFILE_NOT_FOUND', 'Placement academic profile not found.');
 }
 
 export async function applyToDrive(
@@ -615,14 +854,10 @@ export async function applyToDrive(
   driveId: string,
   input: z.infer<typeof applyDriveSchema>
 ) {
-  const [driveRes, ruleRes, profileRes, existingRes, offersRes] = await Promise.all([
+  const [driveRes, ruleRes, students, existingRes, offersRes] = await Promise.all([
     ctx.userClient.from('placement_drives').select('*').eq('id', driveId).maybeSingle(),
     ctx.userClient.from('placement_eligibility_rules').select('*').eq('drive_id', driveId).maybeSingle(),
-    ctx.userClient
-      .from('placement_student_profiles')
-      .select('*')
-      .eq('user_id', ctx.userId)
-      .maybeSingle(),
+    resolveStudentAcademicRecords(ctx, ctx.userId),
     ctx.userClient
       .from('placement_applications')
       .select('*')
@@ -644,8 +879,8 @@ export async function applyToDrive(
     throw new ApiError(422, 'DRIVE_CLOSED', 'Applications are closed for this drive.');
   }
 
-  if (profileRes.error) throw profileRes.error;
-  if (!profileRes.data) {
+  const student = students[0] ?? null;
+  if (!student) {
     throw new ApiError(
       422,
       'PROFILE_REQUIRED',
@@ -662,7 +897,6 @@ export async function applyToDrive(
   const isPlaced = ((offersRes.data ?? []) as Array<{ status: string }>).some(
     (o) => o.status === 'accepted'
   );
-  const student = mapStudentProfile(profileRes.data as StudentProfileRow);
   const rule = mapRule((ruleRes.data as RuleRow | null) ?? undefined);
   const evaluation = evaluateEligibility(student, rule, isPlaced);
 
@@ -723,14 +957,14 @@ export async function withdrawApplication(ctx: RequestContext, applicationId: st
 }
 
 export async function listApplications(ctx: RequestContext) {
-  const [appsRes, interviewsRes, profilesRes, drivesRes, companiesRes, offersRes, names] =
+  const [appsRes, interviewsRes, students, drivesRes, companiesRes, offersRes, names] =
     await Promise.all([
       ctx.userClient
         .from('placement_applications')
         .select('*')
         .order('applied_at', { ascending: false }),
       ctx.userClient.from('placement_interviews').select('*').order('round_number'),
-      ctx.userClient.from('placement_student_profiles').select('*'),
+      resolveStudentAcademicRecords(ctx, ctx.role === 'student' ? ctx.userId : undefined),
       ctx.userClient.from('placement_drives').select('id, title, role_title, ctc_lpa, company_id'),
       ctx.userClient.from('placement_companies').select('id, name'),
       ctx.userClient.from('placement_offers').select('*'),
@@ -739,14 +973,11 @@ export async function listApplications(ctx: RequestContext) {
 
   if (appsRes.error) throw appsRes.error;
   if (interviewsRes.error) throw interviewsRes.error;
-  if (profilesRes.error) throw profilesRes.error;
   if (drivesRes.error) throw drivesRes.error;
   if (companiesRes.error) throw companiesRes.error;
   if (offersRes.error) throw offersRes.error;
 
-  const profileMap = new Map(
-    ((profilesRes.data ?? []) as StudentProfileRow[]).map((p) => [p.user_id, p])
-  );
+  const profileMap = new Map(students.map((s) => [s.userId, s]));
   const driveMap = new Map(
     ((drivesRes.data ?? []) as Array<{
       id: string;
@@ -780,11 +1011,11 @@ export async function listApplications(ctx: RequestContext) {
       ctcLpa: drive ? Number(drive.ctc_lpa) : null,
       companyName: drive ? companyMap.get(drive.company_id) ?? null : null,
       studentUserId: app.student_user_id,
-      studentName: names.get(app.student_user_id) ?? 'Student',
-      rollNumber: profile?.roll_number ?? null,
+      studentName: profile?.fullName ?? names.get(app.student_user_id) ?? 'Student',
+      rollNumber: profile?.rollNumber ?? null,
       department: profile?.department ?? null,
       program: profile?.program ?? null,
-      cgpa: profile ? Number(profile.cgpa) : null,
+      cgpa: profile ? profile.cgpa : null,
       stage: app.stage,
       resumeUrl: app.resume_url,
       coverNote: app.cover_note,
@@ -912,17 +1143,16 @@ export async function updateInterview(
 }
 
 export async function listOffers(ctx: RequestContext) {
-  const [offersRes, companiesRes, drivesRes, profilesRes, names] = await Promise.all([
+  const [offersRes, companiesRes, drivesRes, students, names] = await Promise.all([
     ctx.userClient.from('placement_offers').select('*').order('issued_at', { ascending: false }),
     ctx.userClient.from('placement_companies').select('id, name'),
     ctx.userClient.from('placement_drives').select('id, title'),
-    ctx.userClient.from('placement_student_profiles').select('user_id, roll_number, department'),
+    resolveStudentAcademicRecords(ctx, ctx.role === 'student' ? ctx.userId : undefined),
     fetchPeopleNameMap(ctx),
   ]);
   if (offersRes.error) throw offersRes.error;
   if (companiesRes.error) throw companiesRes.error;
   if (drivesRes.error) throw drivesRes.error;
-  if (profilesRes.error) throw profilesRes.error;
 
   const companyMap = new Map(
     ((companiesRes.data ?? []) as Array<{ id: string; name: string }>).map((c) => [c.id, c.name])
@@ -930,18 +1160,14 @@ export async function listOffers(ctx: RequestContext) {
   const driveMap = new Map(
     ((drivesRes.data ?? []) as Array<{ id: string; title: string }>).map((d) => [d.id, d.title])
   );
-  const profileMap = new Map(
-    ((profilesRes.data ?? []) as Array<{ user_id: string; roll_number: string; department: string }>).map(
-      (p) => [p.user_id, p]
-    )
-  );
+  const profileMap = new Map(students.map((s) => [s.userId, s]));
 
   return ((offersRes.data ?? []) as OfferRow[]).map((row) => {
     const prof = profileMap.get(row.student_user_id);
     return {
       ...mapOffer(row),
-      studentName: names.get(row.student_user_id) ?? 'Student',
-      rollNumber: prof?.roll_number ?? null,
+      studentName: prof?.fullName ?? names.get(row.student_user_id) ?? 'Student',
+      rollNumber: prof?.rollNumber ?? null,
       department: prof?.department ?? null,
       companyName: companyMap.get(row.company_id) ?? null,
       driveTitle: driveMap.get(row.drive_id) ?? null,
@@ -1081,12 +1307,12 @@ export async function updateOfferDetails(
 }
 
 export async function getOverviewAndReports(ctx: RequestContext) {
-  const [companiesRes, drivesRes, rulesRes, profilesRes, appsRes, interviewsRes, offersRes] =
+  const [companiesRes, drivesRes, rulesRes, profiles, appsRes, interviewsRes, offersRes] =
     await Promise.all([
       ctx.userClient.from('placement_companies').select('*'),
       ctx.userClient.from('placement_drives').select('*'),
       ctx.userClient.from('placement_eligibility_rules').select('*'),
-      ctx.userClient.from('placement_student_profiles').select('*'),
+      resolveStudentAcademicRecords(ctx, ctx.role === 'student' ? ctx.userId : undefined),
       ctx.userClient.from('placement_applications').select('*'),
       ctx.userClient.from('placement_interviews').select('*').order('scheduled_at'),
       ctx.userClient.from('placement_offers').select('*'),
@@ -1095,7 +1321,6 @@ export async function getOverviewAndReports(ctx: RequestContext) {
   if (companiesRes.error) throw companiesRes.error;
   if (drivesRes.error) throw drivesRes.error;
   if (rulesRes.error) throw rulesRes.error;
-  if (profilesRes.error) throw profilesRes.error;
   if (appsRes.error) throw appsRes.error;
   if (interviewsRes.error) throw interviewsRes.error;
   if (offersRes.error) throw offersRes.error;
@@ -1103,7 +1328,6 @@ export async function getOverviewAndReports(ctx: RequestContext) {
   const companies = (companiesRes.data ?? []) as CompanyRow[];
   const drives = (drivesRes.data ?? []) as DriveRow[];
   const rules = (rulesRes.data ?? []) as RuleRow[];
-  const profiles = (profilesRes.data ?? []) as StudentProfileRow[];
   const apps = (appsRes.data ?? []) as ApplicationRow[];
   const interviews = (interviewsRes.data ?? []) as InterviewRow[];
   const offers = (offersRes.data ?? []) as OfferRow[];
@@ -1115,9 +1339,8 @@ export async function getOverviewAndReports(ctx: RequestContext) {
   const placedIds = new Set(acceptedOffers.map((o) => o.student_user_id));
 
   let eligibleCount = 0;
-  for (const prof of profiles) {
-    const student = mapStudentProfile(prof);
-    const placed = placedIds.has(prof.user_id);
+  for (const student of profiles) {
+    const placed = placedIds.has(student.userId);
     const eligibleAny = openDrives.some((d) =>
       evaluateEligibility(student, ruleMap.get(d.id) ?? mapRule(undefined), placed).eligible
     );
@@ -1167,14 +1390,13 @@ export async function getOverviewAndReports(ctx: RequestContext) {
   const deptSet = Array.from(new Set(profiles.map((p) => p.department))).sort();
   const departmentReports = deptSet.map((dept) => {
     const dProfiles = profiles.filter((p) => p.department === dept);
-    const dIds = new Set(dProfiles.map((p) => p.user_id));
-    const dEligible = dProfiles.filter((p) => {
-      const stu = mapStudentProfile(p);
-      return openDrives.some((d) =>
-        evaluateEligibility(stu, ruleMap.get(d.id) ?? mapRule(undefined), placedIds.has(p.user_id))
+    const dIds = new Set(dProfiles.map((p) => p.userId));
+    const dEligible = dProfiles.filter((stu) =>
+      openDrives.some((d) =>
+        evaluateEligibility(stu, ruleMap.get(d.id) ?? mapRule(undefined), placedIds.has(stu.userId))
           .eligible
-      );
-    }).length;
+      )
+    ).length;
     const dApplicants = new Set(activeApps.filter((a) => dIds.has(a.student_user_id)).map((a) => a.student_user_id));
     const dAccepted = acceptedOffers.filter((o) => dIds.has(o.student_user_id));
     const dPlacedIds = new Set(dAccepted.map((o) => o.student_user_id));

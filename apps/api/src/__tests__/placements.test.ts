@@ -9,6 +9,10 @@ type Row = Record<string, unknown>;
 interface InMemoryDb {
   memberships: Row[];
   people: Row[];
+  student_enrollments?: Row[];
+  batches?: Row[];
+  programs?: Row[];
+  departments?: Row[];
   placement_student_profiles: Row[];
   placement_companies: Row[];
   placement_drives: Row[];
@@ -37,12 +41,18 @@ function createQueryBuilder(table: keyof InMemoryDb) {
 
   const execSelect = (): Row[] => {
     const store = dbState.current!;
-    let rows = [...store[table]];
+    const tableRows = store[table];
+    if (!Array.isArray(tableRows)) {
+      return [];
+    }
+    let rows = [...tableRows];
     if (dbState.activeRole === 'student') {
       if (table === 'placement_applications' || table === 'placement_offers') {
         rows = rows.filter((r) => r.student_user_id === dbState.activeUserId);
       } else if (table === 'placement_student_profiles') {
         rows = rows.filter((r) => r.user_id === dbState.activeUserId);
+      } else if (table === 'student_enrollments') {
+        rows = rows.filter((r) => r.student_user_id === dbState.activeUserId);
       }
     }
     for (const f of filters) rows = rows.filter(f);
@@ -57,8 +67,15 @@ function createQueryBuilder(table: keyof InMemoryDb) {
     return rows;
   };
 
-  const applyMutation = (): Row[] => {
+  const applyMutation = (): { rows: Row[]; error: { code: string; message: string } | null } => {
     const store = dbState.current!;
+    const tableRows = store[table];
+    if (!Array.isArray(tableRows)) {
+      return {
+        rows: [],
+        error: { code: '42P01', message: `relation "public.${table}" does not exist` },
+      };
+    }
     const now = new Date().toISOString();
 
     if (pendingInsert) {
@@ -72,46 +89,46 @@ function createQueryBuilder(table: keyof InMemoryDb) {
         issued_at: now,
         ...pendingInsert,
       };
-      store[table].push(row);
-      return [row];
+      tableRows.push(row);
+      return { rows: [row], error: null };
     }
 
     if (pendingUpsert) {
-      const existingIdx = store[table].findIndex((r) =>
+      const existingIdx = tableRows.findIndex((r) =>
         table === 'placement_eligibility_rules'
           ? r.drive_id === pendingUpsert!.drive_id
           : r.user_id === pendingUpsert!.user_id
       );
       if (existingIdx >= 0) {
-        const updated = { ...store[table][existingIdx], ...pendingUpsert, updated_at: now };
-        store[table][existingIdx] = updated;
-        return [updated];
+        const updated = { ...tableRows[existingIdx], ...pendingUpsert, updated_at: now };
+        tableRows[existingIdx] = updated;
+        return { rows: [updated], error: null };
       }
       const row: Row = {
-        id: `${table.slice(0, 4)}-${store[table].length + 1}`,
+        id: `${table.slice(0, 4)}-${tableRows.length + 1}`,
         tenant_id: 'tenant-1',
         created_at: now,
         updated_at: now,
         ...pendingUpsert,
       };
-      store[table].push(row);
-      return [row];
+      tableRows.push(row);
+      return { rows: [row], error: null };
     }
 
     if (pendingUpdate) {
       const updatedRows: Row[] = [];
-      store[table] = store[table].map((r) => {
+      store[table] = tableRows.map((r) => {
         if (filters.every((f) => f(r))) {
           const next = { ...r, ...pendingUpdate, updated_at: now };
           updatedRows.push(next);
           return next;
         }
         return r;
-      });
-      return updatedRows;
+      }) as never;
+      return { rows: updatedRows, error: null };
     }
 
-    return execSelect();
+    return { rows: execSelect(), error: null };
   };
 
   const builder: Record<string, unknown> = {
@@ -146,18 +163,20 @@ function createQueryBuilder(table: keyof InMemoryDb) {
       return builder;
     },
     single: async () => {
-      const rows = applyMutation();
+      const { rows, error } = applyMutation();
+      if (error) return { data: null, error };
       return rows.length > 0
         ? { data: rows[0], error: null }
         : { data: null, error: { code: 'PGRST116', message: 'Not found' } };
     },
     maybeSingle: async () => {
-      const rows = applyMutation();
+      const { rows, error } = applyMutation();
+      if (error) return { data: null, error };
       return { data: rows[0] ?? null, error: null };
     },
-    then: (resolve: (value: { data: Row[]; error: null }) => void) => {
-      const rows = applyMutation();
-      resolve({ data: rows, error: null });
+    then: (resolve: (value: { data: Row[]; error: { code: string; message: string } | null }) => void) => {
+      const { rows, error } = applyMutation();
+      resolve({ data: rows, error });
     },
   };
 
@@ -531,5 +550,130 @@ describe('CampusOps Placements End-to-End API Workflows', () => {
     expect(reportsRes.body.data.metrics.minPackageLpa).toBe(15.0);
     expect(reportsRes.body.data.companyReports[0].acceptedOffersCount).toBe(1);
     expect(reportsRes.body.data.departmentReports.find((d: { department: string }) => d.department === 'CSE').placedStudents).toBe(1);
+  });
+
+  it('resolves authoritative student academic data from institutional enrollments without duplicate placement profile columns', async () => {
+    dbState.current = {
+      memberships: [
+        { user_id: 'officer-1', tenant_id: 'tenant-1', role: 'placement_officer', status: 'active', deleted_at: null },
+        { user_id: 'stu-enrolled', tenant_id: 'tenant-1', role: 'student', status: 'active', deleted_at: null },
+      ],
+      people: [
+        { id: 'officer-1', full_name: 'Placement Officer', role: 'placement_officer' },
+        { id: 'stu-enrolled', full_name: 'Divya Enrolled', role: 'student' },
+      ],
+      departments: [{ id: 'dept-1', tenant_id: 'tenant-1', name: 'Computer Science', code: 'CSE' }],
+      programs: [
+        {
+          id: 'prog-1',
+          tenant_id: 'tenant-1',
+          department_id: 'dept-1',
+          name: 'B.Tech',
+          degree_type: 'UG',
+          duration_years: 4,
+        },
+      ],
+      batches: [
+        {
+          id: 'batch-1',
+          tenant_id: 'tenant-1',
+          program_id: 'prog-1',
+          name: '2027',
+          academic_year: '2023-2027',
+          semester: 7,
+          section: 'A',
+        },
+      ],
+      student_enrollments: [
+        {
+          id: 'enr-1',
+          tenant_id: 'tenant-1',
+          student_user_id: 'stu-enrolled',
+          batch_id: 'batch-1',
+          roll_number: '23CSE101',
+          cgpa: 9.15,
+          created_at: new Date().toISOString(),
+        },
+      ],
+      placement_student_profiles: [],
+      placement_companies: [
+        {
+          id: 'co-1',
+          tenant_id: 'tenant-1',
+          name: 'FinGrid Tech',
+          industry: 'Fintech',
+          location: 'Chennai',
+          tier: 'dream',
+          contact_name: 'HR',
+          contact_email: 'hr@fingrid.test',
+          status: 'active',
+        },
+      ],
+      placement_drives: [
+        {
+          id: 'dr-1',
+          tenant_id: 'tenant-1',
+          company_id: 'co-1',
+          title: 'FinGrid 2027',
+          role_title: 'Platform Engineer',
+          employment_type: 'full_time',
+          job_description: 'Cloud systems',
+          work_location: 'Chennai',
+          ctc_lpa: 18,
+          openings_count: 2,
+          application_deadline: new Date(Date.now() + 86400000).toISOString(),
+          status: 'open',
+        },
+      ],
+      placement_eligibility_rules: [
+        {
+          id: 'rule-1',
+          tenant_id: 'tenant-1',
+          drive_id: 'dr-1',
+          min_cgpa: 8.5,
+          max_active_backlogs: 0,
+          allowed_departments: ['CSE'],
+          allowed_programs: ['B.Tech'],
+          allowed_batches: ['2027'],
+          allowed_graduation_years: [2027],
+          allow_already_placed: false,
+        },
+      ],
+      placement_applications: [],
+      placement_interviews: [],
+      placement_offers: [],
+    };
+
+    const officerToken = asUser('officer-1', 'placement_officer');
+    const poolRes = await request(app)
+      .get('/api/placements/drives/dr-1/eligibility-pool')
+      .set('Authorization', `Bearer ${officerToken}`);
+    expect(poolRes.status).toBe(200);
+    expect(poolRes.body.data).toHaveLength(1);
+    expect(poolRes.body.data[0].student.rollNumber).toBe('23CSE101');
+    expect(poolRes.body.data[0].student.cgpa).toBe(9.15);
+    expect(poolRes.body.data[0].student.department).toBe('CSE');
+    expect(poolRes.body.data[0].student.academicSource).toBe('institutional_ops');
+    expect(poolRes.body.data[0].evaluation.eligible).toBe(true);
+
+    // Enrolled student can update resume without pre-existing placement_student_profiles row and apply
+    const stuToken = asUser('stu-enrolled', 'student');
+    const resumeRes = await request(app)
+      .patch('/api/placements/student-profiles/me/resume')
+      .set('Authorization', `Bearer ${stuToken}`)
+      .send({ resumeUrl: 'https://example.edu/divya.pdf' });
+    expect(resumeRes.status).toBe(200);
+    expect(resumeRes.body.data.resumeUrl).toBe('https://example.edu/divya.pdf');
+
+    const storedProfile = dbState.current!.placement_student_profiles[0];
+    expect(storedProfile.enrollment_id).toBe('enr-1');
+    expect(storedProfile.roll_number).toBeUndefined();
+
+    const applyRes = await request(app)
+      .post('/api/placements/drives/dr-1/apply')
+      .set('Authorization', `Bearer ${stuToken}`)
+      .send({});
+    expect(applyRes.status).toBe(201);
+    expect(applyRes.body.data.resume_url).toBe('https://example.edu/divya.pdf');
   });
 });

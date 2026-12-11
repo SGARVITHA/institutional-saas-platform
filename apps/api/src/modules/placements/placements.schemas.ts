@@ -52,13 +52,14 @@ export const createDriveSchema = z.object({
 export const updateDriveSchema = createDriveSchema.partial();
 
 export const upsertStudentProfileSchema = z.object({
-  rollNumber: z.string().trim().min(1).max(40),
-  department: z.string().trim().min(1).max(80),
-  program: z.string().trim().min(1).max(80),
-  batch: z.string().trim().min(1).max(40),
-  graduationYear: z.number().int().min(2000).max(2100),
-  cgpa: z.number().min(0).max(10),
-  activeBacklogs: z.number().int().min(0).max(50),
+  enrollmentId: z.string().uuid().nullable().optional(),
+  rollNumber: z.string().trim().min(1).max(40).nullable().optional(),
+  department: z.string().trim().min(1).max(80).nullable().optional(),
+  program: z.string().trim().min(1).max(80).nullable().optional(),
+  batch: z.string().trim().min(1).max(40).nullable().optional(),
+  graduationYear: z.number().int().min(2000).max(2100).nullable().optional(),
+  cgpa: z.number().min(0).max(10).nullable().optional(),
+  activeBacklogs: z.number().int().min(0).max(50).default(0),
   academicStanding: z.enum(['good', 'probation']).default('good'),
   resumeUrl: z.string().trim().url().optional().or(z.literal('')),
 });
