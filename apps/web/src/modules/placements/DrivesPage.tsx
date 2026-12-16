@@ -479,6 +479,25 @@ export function DrivesPage() {
                       Close
                     </Button>
                   )}
+                  {drive.status === 'closed' && (
+                    <>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => setStatusAction({ drive, nextStatus: 'open' })}
+                      >
+                        Reopen
+                      </Button>
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        leftIcon={<CheckCircle2 className="h-3.5 w-3.5" />}
+                        onClick={() => setStatusAction({ drive, nextStatus: 'completed' })}
+                      >
+                        Complete
+                      </Button>
+                    </>
+                  )}
                 </div>
               </div>
             </Card>

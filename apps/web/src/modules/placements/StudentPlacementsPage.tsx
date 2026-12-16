@@ -90,6 +90,7 @@ export function StudentPlacementsPage({
 
   const [search, setSearch] = useState('');
   const [companyFilter, setCompanyFilter] = useState('all');
+  const [deptFilter, setDeptFilter] = useState('all');
   const [workModeFilter, setWorkModeFilter] = useState('all');
   const [typeFilter, setTypeFilter] = useState('all');
   const [onlyEligible, setOnlyEligible] = useState(false);
@@ -166,11 +167,31 @@ export function StudentPlacementsPage({
     return map;
   }, [applications]);
 
+  const departmentOptions = useMemo(() => {
+    const set = new Set<string>();
+    if (studentProfile?.department) set.add(studentProfile.department);
+    for (const d of drives) {
+      for (const dept of d.eligibility.allowedDepartments) {
+        set.add(dept);
+      }
+    }
+    return Array.from(set).sort();
+  }, [drives, studentProfile]);
+
   const filteredDrives = useMemo(() => {
     const q = search.trim().toLowerCase();
     const list = drives.filter((d) => {
       if (onlyEligible && !d.eligibilityEvaluation?.eligible) return false;
       if (companyFilter !== 'all' && d.companyId !== companyFilter) return false;
+      if (
+        deptFilter !== 'all' &&
+        d.eligibility.allowedDepartments.length > 0 &&
+        !d.eligibility.allowedDepartments.some(
+          (dept) => dept.toLowerCase() === deptFilter.toLowerCase()
+        )
+      ) {
+        return false;
+      }
       if (workModeFilter !== 'all' && d.workMode !== workModeFilter) return false;
       if (typeFilter !== 'all' && d.employmentType !== typeFilter) return false;
       if (!q) return true;
@@ -187,7 +208,7 @@ export function StudentPlacementsPage({
       if (sortBy === 'company') return (a.companyName ?? '').localeCompare(b.companyName ?? '');
       return new Date(a.applicationDeadline).getTime() - new Date(b.applicationDeadline).getTime();
     });
-  }, [drives, search, companyFilter, workModeFilter, typeFilter, onlyEligible, sortBy]);
+  }, [drives, search, companyFilter, deptFilter, workModeFilter, typeFilter, onlyEligible, sortBy]);
 
   const openApplyModal = (drive: DriveRecord) => {
     setApplyDrive(drive);
@@ -319,12 +340,12 @@ export function StudentPlacementsPage({
             <div className="space-y-4">
               <Card padding="md">
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
-                  <div className="md:col-span-4">
+                  <div className="md:col-span-3">
                     <SearchInput
                       value={search}
                       onChange={(e) => setSearch(e.target.value)}
                       onClear={() => setSearch('')}
-                      placeholder="Search drives by company, role, or location..."
+                      placeholder="Search company, role, location..."
                     />
                   </div>
                   <div className="md:col-span-2">
@@ -335,6 +356,17 @@ export function StudentPlacementsPage({
                       options={[
                         { value: 'all', label: 'All Companies' },
                         ...companies.map((c) => ({ value: c.id, label: c.name })),
+                      ]}
+                    />
+                  </div>
+                  <div className="md:col-span-2">
+                    <Select
+                      aria-label="Filter by department"
+                      value={deptFilter}
+                      onChange={(e) => setDeptFilter(e.target.value)}
+                      options={[
+                        { value: 'all', label: 'All Departments' },
+                        ...departmentOptions.map((d) => ({ value: d, label: d })),
                       ]}
                     />
                   </div>
@@ -351,28 +383,26 @@ export function StudentPlacementsPage({
                       ]}
                     />
                   </div>
-                  <div className="md:col-span-2">
+                  <div className="md:col-span-3 flex gap-2">
                     <Select
                       aria-label="Filter by job type"
                       value={typeFilter}
                       onChange={(e) => setTypeFilter(e.target.value)}
                       options={[
-                        { value: 'all', label: 'All Job Types' },
+                        { value: 'all', label: 'All Types' },
                         { value: 'full_time', label: 'Full Time' },
                         { value: 'internship', label: 'Internship' },
                         { value: 'internship_ppo', label: 'Internship + PPO' },
                       ]}
                     />
-                  </div>
-                  <div className="md:col-span-2">
                     <Select
                       aria-label="Sort drives"
                       value={sortBy}
                       onChange={(e) => setSortBy(e.target.value as 'deadline' | 'ctc' | 'company')}
                       options={[
-                        { value: 'deadline', label: 'Sort: Deadline' },
-                        { value: 'ctc', label: 'Sort: Highest CTC' },
-                        { value: 'company', label: 'Sort: Company' },
+                        { value: 'deadline', label: 'Deadline' },
+                        { value: 'ctc', label: 'Highest CTC' },
+                        { value: 'company', label: 'Company' },
                       ]}
                     />
                   </div>

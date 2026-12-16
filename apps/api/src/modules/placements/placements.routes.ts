@@ -59,15 +59,21 @@ const READ_CATALOG_ROLES = [
 function paginateList<T>(req: Request, rows: T[]) {
   const rawPage = Number(req.query.page);
   const rawPageSize = Number(req.query.pageSize);
+  const hasExplicitPaging =
+    Number.isInteger(rawPage) && rawPage > 0 ||
+    (Number.isInteger(rawPageSize) && rawPageSize > 0);
   const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1;
-  const pageSize =
-    Number.isInteger(rawPageSize) && rawPageSize > 0 && rawPageSize <= 500 ? rawPageSize : 200;
+  const pageSize = hasExplicitPaging
+    ? Number.isInteger(rawPageSize) && rawPageSize > 0 && rawPageSize <= 500
+      ? rawPageSize
+      : 50
+    : Math.max(rows.length, 1);
   const start = (page - 1) * pageSize;
   return {
     data: rows.slice(start, start + pageSize),
     meta: {
       page,
-      pageSize,
+      pageSize: hasExplicitPaging ? pageSize : rows.length,
       total: rows.length,
     },
   };
