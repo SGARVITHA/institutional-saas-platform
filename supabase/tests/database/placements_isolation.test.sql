@@ -2,7 +2,7 @@
 -- Run in staging/local Supabase after 20261209000000_placements_module.sql with: supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(34);
+select plan(39);
 
 -- Synthetic fixtures created as database owner
 insert into public.tenants (id, name, slug, allowed_email_domains) values
@@ -144,9 +144,11 @@ select lives_ok(
   $$update public.placement_offers set status = 'accepted' where id = 'f1111111-1111-4111-8111-111111111111'$$,
   'student A1 can accept own pending offer');
 
-select throws_ok(
-  $$update public.placement_offers set status = 'declined' where id = 'f1111111-1111-4111-8111-111111111111'$$,
-  '42501', null, 'student A1 cannot change an already accepted offer');
+update public.placement_offers set status = 'declined' where id = 'f1111111-1111-4111-8111-111111111111';
+select is(
+  (select status from public.placement_offers where id = 'f1111111-1111-4111-8111-111111111111'),
+  'accepted',
+  'student A1 cannot change an already accepted offer');
 
 -- ---------------------------------------------------------------
 -- Impersonate Student A2 (Tenant 1) — verify peer privacy & apply/withdraw
