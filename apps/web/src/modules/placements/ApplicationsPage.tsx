@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Award, CalendarClock, ExternalLink, Eye, FileText } from 'lucide-react';
+import { Award, CalendarClock, Download, ExternalLink, Eye, FileText } from 'lucide-react';
 import { Badge } from '../../shared/components/Badge';
 import { Breadcrumb } from '../../shared/components/Breadcrumb';
 import { Button } from '../../shared/components/Button';
@@ -15,6 +15,7 @@ import { Skeleton } from '../../shared/components/Skeleton';
 import { TextInput } from '../../shared/components/TextInput';
 import { Toast } from '../../shared/components/Toast';
 import {
+  downloadCsv,
   formatDateTime,
   formatLpa,
   labelize,
@@ -25,6 +26,7 @@ import {
   placementsApi,
   type ApplicationRecord,
   type ApplicationStage,
+  type CompanyRecord,
   type DriveRecord,
   type InterviewMode,
 } from './placementsApi';
@@ -37,13 +39,18 @@ export function ApplicationsPage() {
 
   const [applications, setApplications] = useState<ApplicationRecord[]>([]);
   const [drives, setDrives] = useState<DriveRecord[]>([]);
+  const [companies, setCompanies] = useState<CompanyRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   const [search, setSearch] = useState('');
+  const [companyFilter, setCompanyFilter] = useState('all');
   const [driveFilter, setDriveFilter] = useState(initialDriveId);
+  const [deptFilter, setDeptFilter] = useState('all');
+  const [batchFilter, setBatchFilter] = useState('all');
   const [stageFilter, setStageFilter] = useState('all');
+  const [sortBy, setSortBy] = useState<'newest' | 'cgpa' | 'name'>('newest');
   const [page, setPage] = useState(1);
 
   const [reviewApp, setReviewApp] = useState<ApplicationRecord | null>(null);
@@ -74,12 +81,14 @@ export function ApplicationsPage() {
     setLoading(true);
     setError(null);
     try {
-      const [appsData, drivesData] = await Promise.all([
+      const [appsData, drivesData, companiesData] = await Promise.all([
         placementsApi.listApplications(),
         placementsApi.listDrives(),
+        placementsApi.listCompanies(),
       ]);
       setApplications(appsData);
       setDrives(drivesData);
+      setCompanies(companiesData);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load applications.');
     } finally {
@@ -91,10 +100,29 @@ export function ApplicationsPage() {
     void loadData();
   }, [loadData]);
 
+  const departments = useMemo(
+    () =>
+      Array.from(
+        new Set(applications.map((a) => a.department).filter((d): d is string => Boolean(d)))
+      ).sort(),
+    [applications]
+  );
+
+  const batches = useMemo(
+    () =>
+      Array.from(
+        new Set(applications.map((a) => a.batch).filter((b): b is string => Boolean(b)))
+      ).sort(),
+    [applications]
+  );
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return applications.filter((a) => {
+    const list = applications.filter((a) => {
+      if (companyFilter !== 'all' && a.companyId !== companyFilter) return false;
       if (driveFilter !== 'all' && a.driveId !== driveFilter) return false;
+      if (deptFilter !== 'all' && a.department !== deptFilter) return false;
+      if (batchFilter !== 'all' && a.batch !== batchFilter) return false;
       if (stageFilter !== 'all' && a.stage !== stageFilter) return false;
       if (!q) return true;
       return (
@@ -104,7 +132,39 @@ export function ApplicationsPage() {
         (a.driveTitle ?? '').toLowerCase().includes(q)
       );
     });
-  }, [applications, search, driveFilter, stageFilter]);
+    return [...list].sort((a, b) => {
+      if (sortBy === 'cgpa') return (b.cgpa ?? 0) - (a.cgpa ?? 0);
+      if (sortBy === 'name') return a.studentName.localeCompare(b.studentName);
+      return b.appliedAt.localeCompare(a.appliedAt);
+    });
+  }, [
+    applications,
+    search,
+    companyFilter,
+    driveFilter,
+    deptFilter,
+    batchFilter,
+    stageFilter,
+    sortBy,
+  ]);
+
+  const handleExportCsv = () => {
+    downloadCsv(
+      'placement-applications.csv',
+      ['Candidate', 'Roll Number', 'Department', 'Batch', 'CGPA', 'Company', 'Drive', 'Stage', 'Applied'],
+      filtered.map((a) => [
+        a.studentName,
+        a.rollNumber ?? '',
+        a.department ?? '',
+        a.batch ?? '',
+        a.cgpa !== null ? a.cgpa.toFixed(2) : '',
+        a.companyName ?? '',
+        a.driveTitle ?? '',
+        labelize(a.stage),
+        a.appliedAt,
+      ])
+    );
+  };
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const paged = useMemo(() => {
@@ -216,6 +276,16 @@ export function ApplicationsPage() {
       <PageHeader
         title="Candidate Applications"
         subtitle="Review student applications, advance recruitment stages, schedule interviews, and issue offers."
+        actions={
+          <Button
+            variant="secondary"
+            leftIcon={<Download className="h-4 w-4" />}
+            onClick={handleExportCsv}
+            disabled={filtered.length === 0}
+          >
+            Export CSV
+          </Button>
+        }
       />
 
       {error && <Toast tone="danger" title="Error" description={error} onDismiss={() => setError(null)} />}
@@ -224,53 +294,109 @@ export function ApplicationsPage() {
       )}
 
       <Card padding="md">
-        <div className="flex flex-col md:flex-row gap-3">
-          <SearchInput
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
-            onClear={() => {
-              setSearch('');
-              setPage(1);
-            }}
-            placeholder="Search student, roll no, company, or drive..."
-            className="flex-1"
-          />
-          <Select
-            aria-label="Filter by drive"
-            value={driveFilter}
-            onChange={(e) => {
-              setDriveFilter(e.target.value);
-              setPage(1);
-            }}
-            options={[
-              { value: 'all', label: 'All Drives' },
-              ...drives.map((d) => ({ value: d.id, label: `${d.companyName ?? 'Co'} — ${d.title}` })),
-            ]}
-            className="w-full md:w-64"
-          />
-          <Select
-            aria-label="Filter by stage"
-            value={stageFilter}
-            onChange={(e) => {
-              setStageFilter(e.target.value);
-              setPage(1);
-            }}
-            options={[
-              { value: 'all', label: 'All Stages' },
-              { value: 'applied', label: 'Applied' },
-              { value: 'under_review', label: 'Under Review' },
-              { value: 'shortlisted', label: 'Shortlisted' },
-              { value: 'assessment', label: 'Assessment' },
-              { value: 'interview', label: 'Interview' },
-              { value: 'selected', label: 'Selected' },
-              { value: 'rejected', label: 'Rejected' },
-              { value: 'withdrawn', label: 'Withdrawn' },
-            ]}
-            className="w-full md:w-44"
-          />
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+          <div className="md:col-span-4">
+            <SearchInput
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              onClear={() => {
+                setSearch('');
+                setPage(1);
+              }}
+              placeholder="Search student, roll no, company, or drive..."
+            />
+          </div>
+          <div className="md:col-span-2">
+            <Select
+              aria-label="Filter by company"
+              value={companyFilter}
+              onChange={(e) => {
+                setCompanyFilter(e.target.value);
+                setPage(1);
+              }}
+              options={[
+                { value: 'all', label: 'All Companies' },
+                ...companies.map((c) => ({ value: c.id, label: c.name })),
+              ]}
+            />
+          </div>
+          <div className="md:col-span-2">
+            <Select
+              aria-label="Filter by drive"
+              value={driveFilter}
+              onChange={(e) => {
+                setDriveFilter(e.target.value);
+                setPage(1);
+              }}
+              options={[
+                { value: 'all', label: 'All Drives' },
+                ...drives.map((d) => ({ value: d.id, label: `${d.companyName ?? 'Co'} — ${d.title}` })),
+              ]}
+            />
+          </div>
+          <div className="md:col-span-2 flex gap-2">
+            <Select
+              aria-label="Filter by department"
+              value={deptFilter}
+              onChange={(e) => {
+                setDeptFilter(e.target.value);
+                setPage(1);
+              }}
+              options={[
+                { value: 'all', label: 'All Depts' },
+                ...departments.map((d) => ({ value: d, label: d })),
+              ]}
+            />
+            <Select
+              aria-label="Filter by batch"
+              value={batchFilter}
+              onChange={(e) => {
+                setBatchFilter(e.target.value);
+                setPage(1);
+              }}
+              options={[
+                { value: 'all', label: 'All Batches' },
+                ...batches.map((b) => ({ value: b, label: b })),
+              ]}
+            />
+          </div>
+          <div className="md:col-span-2 flex gap-2">
+            <Select
+              aria-label="Filter by stage"
+              value={stageFilter}
+              onChange={(e) => {
+                setStageFilter(e.target.value);
+                setPage(1);
+              }}
+              options={[
+                { value: 'all', label: 'All Stages' },
+                { value: 'applied', label: 'Applied' },
+                { value: 'under_review', label: 'Under Review' },
+                { value: 'shortlisted', label: 'Shortlisted' },
+                { value: 'assessment', label: 'Assessment' },
+                { value: 'interview', label: 'Interview' },
+                { value: 'selected', label: 'Selected' },
+                { value: 'rejected', label: 'Rejected' },
+                { value: 'withdrawn', label: 'Withdrawn' },
+              ]}
+            />
+            <Select
+              aria-label="Sort applications"
+              value={sortBy}
+              onChange={(e) => {
+                setSortBy(e.target.value as 'newest' | 'cgpa' | 'name');
+                setPage(1);
+              }}
+              options={[
+                { value: 'newest', label: 'Newest' },
+                { value: 'cgpa', label: 'CGPA' },
+                { value: 'name', label: 'Name' },
+              ]}
+            />
+          </div>
         </div>
       </Card>
 

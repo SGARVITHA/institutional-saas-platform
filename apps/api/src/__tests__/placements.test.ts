@@ -753,6 +753,113 @@ describe('Placements Module API & Eligibility', () => {
     expect(reportRes.body.data.metrics.acceptedOffersCount).toBe(1);
     expect(reportRes.body.data.metrics.placementPercentage).toBe(50);
     expect(reportRes.body.data.metrics.averagePackageLpa).toBe(12.5);
+    expect(reportRes.body.data.metrics.interviewRatePct).toBe(100);
     expect(reportRes.body.data.recentActivities.length).toBeGreaterThanOrEqual(3);
+    expect(reportRes.body.data.batchReports.length).toBeGreaterThanOrEqual(1);
+    expect(reportRes.body.data.upcomingDeadlines.length).toBe(1);
+    const band10to15 = reportRes.body.data.packageDistribution.find(
+      (b: { label: string; count: number }) => b.label === '10 - 15 LPA'
+    );
+    expect(band10to15?.count).toBe(1);
+
+    // 9. Query filters, pagination, and UUID validation
+    const filteredApps = await request(app)
+      .get(`/api/placements/applications?companyId=${companyId}&batch=2027&page=1&pageSize=1`)
+      .set('Authorization', `Bearer ${officerToken}`);
+    expect(filteredApps.status).toBe(200);
+    expect(filteredApps.body.data).toHaveLength(1);
+    expect(filteredApps.body.data[0].batch).toBe('2027');
+    expect(filteredApps.body.meta).toEqual({ page: 1, pageSize: 1, total: 1 });
+
+    const invalidParam = await request(app)
+      .get('/api/placements/companies/not-a-uuid')
+      .set('Authorization', `Bearer ${officerToken}`);
+    expect(invalidParam.status).toBe(400);
+    expect(invalidParam.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('blocks accepting an offer after its deadline or when already placed under single-offer policy', async () => {
+    const app = createApp(testEnv);
+    const officerToken = makeToken('officer-1', 'tenant-1', 'placement_officer');
+    const stu1Token = makeToken('stu-1', 'tenant-1', 'student');
+
+    const compRes = await request(app)
+      .post('/api/placements/companies')
+      .set('Authorization', `Bearer ${officerToken}`)
+      .send({
+        name: 'Beta Cloud',
+        industry: 'Cloud',
+        location: 'Bengaluru',
+        contactName: 'Lead',
+        contactEmail: 'lead@betacloud.test',
+      });
+    const companyId = compRes.body.data.id;
+
+    const drRes = await request(app)
+      .post('/api/placements/drives')
+      .set('Authorization', `Bearer ${officerToken}`)
+      .send({
+        companyId,
+        title: 'Beta Cloud Drive',
+        roleTitle: 'Cloud Engineer',
+        jobDescription: 'Infrastructure automation',
+        workLocation: 'Bengaluru',
+        ctcLpa: 9.0,
+        openingsCount: 2,
+        applicationOpenAt: new Date(Date.now() - 86400000).toISOString(),
+        applicationDeadline: new Date(Date.now() + 7 * 86400000).toISOString(),
+        status: 'open',
+        eligibility: { minCgpa: 7.0, maxActiveBacklogs: 0, allowAlreadyPlaced: false },
+      });
+    const driveId = drRes.body.data.id;
+
+    const appRes = await request(app)
+      .post(`/api/placements/drives/${driveId}/apply`)
+      .set('Authorization', `Bearer ${stu1Token}`)
+      .send({});
+    expect(appRes.status).toBe(201);
+
+    const expiredOffer = await request(app)
+      .post(`/api/placements/applications/${appRes.body.data.id}/offer`)
+      .set('Authorization', `Bearer ${officerToken}`)
+      .send({
+        offeredRole: 'Cloud Engineer',
+        packageCtcLpa: 9.0,
+        offerDeadline: '2020-01-01',
+      });
+    expect(expiredOffer.status).toBe(201);
+
+    const acceptExpired = await request(app)
+      .patch(`/api/placements/offers/${expiredOffer.body.data.id}/status`)
+      .set('Authorization', `Bearer ${stu1Token}`)
+      .send({ status: 'accepted' });
+    expect(acceptExpired.status).toBe(422);
+    expect(acceptExpired.body.error.code).toBe('OFFER_EXPIRED');
+
+    // Extend deadline but add a second accepted offer -> single-offer policy blocks
+    dbState.current!.placement_offers.push({
+      id: crypto.randomUUID(),
+      tenant_id: 'tenant-1',
+      application_id: crypto.randomUUID(),
+      drive_id: crypto.randomUUID(),
+      company_id: companyId,
+      student_user_id: 'stu-1',
+      offered_role: 'Prior Offer',
+      package_ctc_lpa: 11.0,
+      status: 'accepted',
+    });
+
+    const patchDeadline = await request(app)
+      .patch(`/api/placements/offers/${expiredOffer.body.data.id}`)
+      .set('Authorization', `Bearer ${officerToken}`)
+      .send({ offerDeadline: '2099-12-31' });
+    expect(patchDeadline.status).toBe(200);
+
+    const acceptSecond = await request(app)
+      .patch(`/api/placements/offers/${expiredOffer.body.data.id}/status`)
+      .set('Authorization', `Bearer ${stu1Token}`)
+      .send({ status: 'accepted' });
+    expect(acceptSecond.status).toBe(422);
+    expect(acceptSecond.body.error.code).toBe('ALREADY_PLACED');
   });
 });

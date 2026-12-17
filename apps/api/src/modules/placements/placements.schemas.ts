@@ -188,3 +188,72 @@ export const reportsQuerySchema = z.object({
   from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 });
+
+const baseListQueryFields = {
+  page: z.coerce.number().int().min(1).max(1000).optional(),
+  pageSize: z.coerce.number().int().min(1).max(500).optional(),
+  search: z.string().trim().max(160).optional(),
+  sortOrder: z.enum(['asc', 'desc']).optional(),
+};
+
+export const companiesQuerySchema = z.object({
+  ...baseListQueryFields,
+  status: companyStatusSchema.optional(),
+  tier: companyTierSchema.optional(),
+  sortBy: z.enum(['createdAt', 'name', 'driveCount']).optional(),
+});
+
+export const drivesQuerySchema = z.object({
+  ...baseListQueryFields,
+  status: driveStatusSchema.optional(),
+  employmentType: employmentTypeSchema.optional(),
+  workMode: workModeSchema.optional(),
+  companyId: z.string().uuid().optional(),
+  department: z.string().trim().max(80).optional(),
+  eligibleOnly: z.enum(['true', 'false']).optional(),
+  sortBy: z.enum(['createdAt', 'deadline', 'ctc', 'applicants']).optional(),
+});
+
+export const eligibilityPoolQuerySchema = z.object({
+  ...baseListQueryFields,
+  eligible: z.enum(['true', 'false']).optional(),
+  department: z.string().trim().max(80).optional(),
+  batch: z.string().trim().max(40).optional(),
+  sortBy: z.enum(['rollNumber', 'name', 'cgpa']).optional(),
+});
+
+export const studentProfilesQuerySchema = z.object({
+  ...baseListQueryFields,
+  department: z.string().trim().max(80).optional(),
+  batch: z.string().trim().max(40).optional(),
+  sortBy: z.enum(['rollNumber', 'name', 'cgpa']).optional(),
+});
+
+export const studentDirectoryQuerySchema = z.object({
+  ...baseListQueryFields,
+});
+
+export const applicationsQuerySchema = z.object({
+  ...baseListQueryFields,
+  companyId: z.string().uuid().optional(),
+  driveId: z.string().uuid().optional(),
+  department: z.string().trim().max(80).optional(),
+  batch: z.string().trim().max(40).optional(),
+  stage: applicationStageSchema.optional(),
+  sortBy: z.enum(['appliedAt', 'cgpa', 'studentName']).optional(),
+});
+
+export const interviewsQuerySchema = z.object({
+  ...baseListQueryFields,
+  mode: z.enum(['online', 'in_person', 'phone']).optional(),
+  result: z.enum(['scheduled', 'passed', 'failed', 'no_show', 'rescheduled']).optional(),
+  statusGroup: z.enum(['upcoming', 'completed', 'all']).optional(),
+  sortBy: z.enum(['scheduledAt', 'roundNumber']).optional(),
+});
+
+export const offersQuerySchema = z.object({
+  ...baseListQueryFields,
+  status: offerStatusSchema.optional(),
+  companyId: z.string().uuid().optional(),
+  sortBy: z.enum(['issuedAt', 'packageCtcLpa', 'offerDeadline']).optional(),
+});

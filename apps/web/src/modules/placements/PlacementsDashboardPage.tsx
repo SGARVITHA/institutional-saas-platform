@@ -10,6 +10,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { Badge } from '../../shared/components/Badge';
+import { BarChart } from '../../shared/components/BarChart';
 import { Breadcrumb } from '../../shared/components/Breadcrumb';
 import { Button } from '../../shared/components/Button';
 import { Card } from '../../shared/components/Card';
@@ -63,6 +64,8 @@ export function PlacementsDashboardPage() {
 
   const [studentSearch, setStudentSearch] = useState('');
   const [deptFilter, setDeptFilter] = useState('all');
+  const [cohortPage, setCohortPage] = useState(1);
+  const COHORT_PAGE_SIZE = 10;
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -219,6 +222,13 @@ export function PlacementsDashboardPage() {
     });
   }, [studentProfiles, studentSearch, deptFilter]);
 
+  const cohortTotalPages = Math.max(1, Math.ceil(filteredProfiles.length / COHORT_PAGE_SIZE));
+  const pagedProfiles = useMemo(() => {
+    const safePage = Math.min(cohortPage, cohortTotalPages);
+    const start = (safePage - 1) * COHORT_PAGE_SIZE;
+    return filteredProfiles.slice(start, start + COHORT_PAGE_SIZE);
+  }, [filteredProfiles, cohortPage, cohortTotalPages]);
+
   if (loading) {
     return (
       <div className="space-y-6">
@@ -236,8 +246,10 @@ export function PlacementsDashboardPage() {
 
   const metrics = overview?.metrics;
   const activeDrives = overview?.activeDrives ?? [];
+  const upcomingDeadlines = overview?.upcomingDeadlines ?? activeDrives;
   const upcomingInterviews = overview?.upcomingInterviews ?? [];
   const recentActivities = overview?.recentActivities ?? [];
+  const departmentReports = overview?.departmentReports ?? [];
 
   return (
     <div className="space-y-6">
@@ -435,6 +447,82 @@ export function PlacementsDashboardPage() {
         </Card>
       </div>
 
+      {/* Department Outcomes Chart + Upcoming Deadlines */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <Card padding="lg" className="lg:col-span-7 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-[16px] font-semibold text-text">Department Placement Outcomes</h2>
+              <p className="text-[13px] text-text-2">
+                Live placement percentage across institutional departments
+              </p>
+            </div>
+            <Link
+              to="/placements/analytics"
+              className="text-[13px] font-medium text-terracotta-600 hover:underline"
+            >
+              Full reports
+            </Link>
+          </div>
+          {departmentReports.length === 0 ? (
+            <EmptyState
+              title="No department outcomes yet"
+              description="Department placement percentages appear once student records exist."
+              icon={<Building2 className="h-5 w-5" />}
+            />
+          ) : (
+            <BarChart
+              items={departmentReports.map((d, idx) => ({
+                label: d.department,
+                value: d.placementPercentage,
+                tone: idx % 2 === 0 ? 'olive' : 'terracotta-500',
+              }))}
+              max={100}
+              yLabels={['25%', '50%', '75%', '100%']}
+              unitSuffix="%"
+            />
+          )}
+        </Card>
+
+        <Card padding="lg" className="lg:col-span-5 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-[16px] font-semibold text-text">Upcoming Drive Deadlines</h2>
+              <p className="text-[13px] text-text-2">Earliest closing open placement drives</p>
+            </div>
+            <Link
+              to="/placements/drives"
+              className="text-[13px] font-medium text-terracotta-600 hover:underline"
+            >
+              All drives
+            </Link>
+          </div>
+          {upcomingDeadlines.length === 0 ? (
+            <EmptyState
+              title="No upcoming drive deadlines"
+              description="Published open drives and their application deadlines appear here."
+              icon={<CalendarClock className="h-5 w-5" />}
+            />
+          ) : (
+            <div className="divide-y divide-divider">
+              {upcomingDeadlines.map((drive) => (
+                <div key={drive.id} className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-[13px] font-semibold text-text truncate">{drive.title}</p>
+                    <p className="text-[12px] text-text-2 truncate">
+                      {drive.companyName ?? 'Company'} · {drive.roleTitle}
+                    </p>
+                  </div>
+                  <Badge variant="warning" className="shrink-0 num">
+                    Due {formatDate(drive.applicationDeadline)}
+                  </Badge>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      </div>
+
       {/* Recent Placement Activity */}
       <Card padding="lg" className="space-y-4">
         <div className="flex items-center justify-between gap-2">
@@ -486,15 +574,24 @@ export function PlacementsDashboardPage() {
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
             <SearchInput
               value={studentSearch}
-              onChange={(e) => setStudentSearch(e.target.value)}
-              onClear={() => setStudentSearch('')}
+              onChange={(e) => {
+                setStudentSearch(e.target.value);
+                setCohortPage(1);
+              }}
+              onClear={() => {
+                setStudentSearch('');
+                setCohortPage(1);
+              }}
               placeholder="Search student or roll no..."
               className="w-full sm:w-64"
             />
             <Select
               aria-label="Filter by department"
               value={deptFilter}
-              onChange={(e) => setDeptFilter(e.target.value)}
+              onChange={(e) => {
+                setDeptFilter(e.target.value);
+                setCohortPage(1);
+              }}
               options={[
                 { value: 'all', label: 'All Departments' },
                 ...departments.map((d) => ({ value: d, label: d })),
@@ -511,6 +608,7 @@ export function PlacementsDashboardPage() {
             icon={<Building2 className="h-5 w-5" />}
           />
         ) : (
+          <>
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left">
               <thead>
@@ -525,7 +623,7 @@ export function PlacementsDashboardPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-divider">
-                {filteredProfiles.map((stu) => (
+                {pagedProfiles.map((stu) => (
                   <tr key={stu.userId} className="hover:bg-ivory transition-colors">
                     <td className="py-3 px-3">
                       <p className="text-[13px] font-medium text-text">{stu.fullName}</p>
@@ -558,6 +656,33 @@ export function PlacementsDashboardPage() {
               </tbody>
             </table>
           </div>
+          {cohortTotalPages > 1 && (
+            <div className="flex items-center justify-between pt-3 border-t border-border text-[13px] text-text-2">
+              <span className="num">
+                Page {Math.min(cohortPage, cohortTotalPages)} of {cohortTotalPages} (
+                {filteredProfiles.length} students)
+              </span>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={cohortPage <= 1}
+                  onClick={() => setCohortPage((p) => Math.max(1, p - 1))}
+                >
+                  Previous
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={cohortPage >= cohortTotalPages}
+                  onClick={() => setCohortPage((p) => Math.min(cohortTotalPages, p + 1))}
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          )}
+          </>
         )}
       </Card>
 

@@ -10,12 +10,20 @@ import {
 } from './placements.academic.js';
 import { evaluateEligibility, type EligibilityRuleRecord } from './placements.eligibility.js';
 import type {
+  applicationsQuerySchema,
   applyDriveSchema,
+  companiesQuerySchema,
   createCompanySchema,
   createDriveSchema,
+  drivesQuerySchema,
+  eligibilityPoolQuerySchema,
+  interviewsQuerySchema,
   issueOfferSchema,
+  offersQuerySchema,
   reportsQuerySchema,
   scheduleInterviewSchema,
+  studentDirectoryQuerySchema,
+  studentProfilesQuerySchema,
   updateApplicationStageSchema,
   updateCompanySchema,
   updateDriveSchema,
@@ -273,7 +281,10 @@ function mapHistory(row: ApplicationHistoryRow, changedByName?: string | null) {
 
 export { getAcademicCatalog };
 
-export async function listCompanies(ctx: RequestContext) {
+export async function listCompanies(
+  ctx: RequestContext,
+  filters: z.infer<typeof companiesQuerySchema> = {}
+) {
   const [companiesRes, drivesRes] = await Promise.all([
     ctx.userClient.from('placement_companies').select('*').order('created_at', { ascending: false }),
     ctx.userClient.from('placement_drives').select('id, company_id, status'),
@@ -296,7 +307,7 @@ export async function listCompanies(ctx: RequestContext) {
     }
   }
 
-  return ((companiesRes.data ?? []) as CompanyRow[]).map((company) => {
+  let mapped = ((companiesRes.data ?? []) as CompanyRow[]).map((company) => {
     const cDrives = drives.filter((d) => d.company_id === company.id);
     const openDriveCount = cDrives.filter((d) => d.status === 'open').length;
     const selectedCount = cDrives.reduce((sum, d) => sum + (selectedByDrive.get(d.id) ?? 0), 0);
@@ -306,6 +317,34 @@ export async function listCompanies(ctx: RequestContext) {
       selectedCount,
     });
   });
+
+  if (filters.status) {
+    mapped = mapped.filter((c) => c.status === filters.status);
+  }
+  if (filters.tier) {
+    mapped = mapped.filter((c) => c.tier === filters.tier);
+  }
+  if (filters.search) {
+    const q = filters.search.toLowerCase();
+    mapped = mapped.filter(
+      (c) =>
+        c.name.toLowerCase().includes(q) ||
+        c.industry.toLowerCase().includes(q) ||
+        c.location.toLowerCase().includes(q) ||
+        c.contactName.toLowerCase().includes(q)
+    );
+  }
+
+  const dir = filters.sortOrder === 'asc' ? 1 : -1;
+  if (filters.sortBy === 'name') {
+    mapped.sort((a, b) => a.name.localeCompare(b.name) * (filters.sortOrder === 'desc' ? -1 : 1));
+  } else if (filters.sortBy === 'driveCount') {
+    mapped.sort((a, b) => (a.driveCount - b.driveCount) * dir);
+  } else if (filters.sortOrder === 'asc') {
+    mapped.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  }
+
+  return mapped;
 }
 
 export async function getCompanyDetail(ctx: RequestContext, companyId: string) {
@@ -417,7 +456,54 @@ export async function updateCompany(
   return mapCompany(data as CompanyRow);
 }
 
-export async function listDrives(ctx: RequestContext) {
+function applyDriveFilters(
+  drives: ReturnType<typeof mapDrive>[],
+  filters: z.infer<typeof drivesQuerySchema>
+) {
+  let result = drives;
+  if (filters.status) result = result.filter((d) => d.status === filters.status);
+  if (filters.employmentType) {
+    result = result.filter((d) => d.employmentType === filters.employmentType);
+  }
+  if (filters.workMode) result = result.filter((d) => d.workMode === filters.workMode);
+  if (filters.companyId) result = result.filter((d) => d.companyId === filters.companyId);
+  if (filters.department) {
+    const deptNorm = filters.department.trim().toLowerCase();
+    result = result.filter(
+      (d) =>
+        d.eligibility.allowedDepartments.length === 0 ||
+        d.eligibility.allowedDepartments.some((dep) => dep.trim().toLowerCase() === deptNorm)
+    );
+  }
+  if (filters.search) {
+    const q = filters.search.toLowerCase();
+    result = result.filter(
+      (d) =>
+        d.title.toLowerCase().includes(q) ||
+        d.roleTitle.toLowerCase().includes(q) ||
+        (d.companyName ?? '').toLowerCase().includes(q) ||
+        d.workLocation.toLowerCase().includes(q)
+    );
+  }
+
+  const order = filters.sortOrder === 'asc' ? 1 : -1;
+  if (filters.sortBy === 'deadline') {
+    const dir = filters.sortOrder === 'desc' ? -1 : 1;
+    result = [...result].sort((a, b) => a.applicationDeadline.localeCompare(b.applicationDeadline) * dir);
+  } else if (filters.sortBy === 'ctc') {
+    result = [...result].sort((a, b) => (a.ctcLpa - b.ctcLpa) * order);
+  } else if (filters.sortBy === 'applicants') {
+    result = [...result].sort((a, b) => (a.applicantsCount - b.applicantsCount) * order);
+  } else if (filters.sortOrder === 'asc') {
+    result = [...result].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  }
+  return result;
+}
+
+export async function listDrives(
+  ctx: RequestContext,
+  filters: z.infer<typeof drivesQuerySchema> = {}
+) {
   const [drivesRes, rulesRes, companiesRes] = await Promise.all([
     ctx.userClient.from('placement_drives').select('*').order('created_at', { ascending: false }),
     ctx.userClient.from('placement_eligibility_rules').select('*'),
@@ -445,8 +531,11 @@ export async function listDrives(ctx: RequestContext) {
     }
   }
 
-  const drives = ((drivesRes.data ?? []) as DriveRow[]).map((d) =>
-    mapDrive(d, ruleMap.get(d.id), companyMap.get(d.company_id), applicantCountByDrive.get(d.id) ?? 0)
+  const drives = applyDriveFilters(
+    ((drivesRes.data ?? []) as DriveRow[]).map((d) =>
+      mapDrive(d, ruleMap.get(d.id), companyMap.get(d.company_id), applicantCountByDrive.get(d.id) ?? 0)
+    ),
+    filters
   );
 
   if (ctx.role === 'student') {
@@ -461,7 +550,7 @@ export async function listDrives(ctx: RequestContext) {
       (o) => o.status === 'accepted'
     );
 
-    return drives.map((drive) => ({
+    const evaluated = drives.map((drive) => ({
       ...drive,
       eligibilityEvaluation: studentProfile
         ? evaluateEligibility(studentProfile, drive.eligibility, isPlaced)
@@ -471,6 +560,10 @@ export async function listDrives(ctx: RequestContext) {
             details: [],
           },
     }));
+
+    return filters.eligibleOnly === 'true'
+      ? evaluated.filter((d) => d.eligibilityEvaluation.eligible)
+      : evaluated;
   }
 
   return drives;
@@ -628,7 +721,11 @@ export async function updateDrive(
   );
 }
 
-export async function getDriveEligibilityPool(ctx: RequestContext, driveId: string) {
+export async function getDriveEligibilityPool(
+  ctx: RequestContext,
+  driveId: string,
+  filters: z.infer<typeof eligibilityPoolQuerySchema> = {}
+) {
   const [driveRes, ruleRes, students, offersRes] = await Promise.all([
     ctx.userClient.from('placement_drives').select('id, title').eq('id', driveId).maybeSingle(),
     ctx.userClient.from('placement_eligibility_rules').select('*').eq('drive_id', driveId).maybeSingle(),
@@ -648,17 +745,85 @@ export async function getDriveEligibilityPool(ctx: RequestContext, driveId: stri
       .map((o) => o.student_user_id)
   );
 
-  return students.map((student) => {
+  let pool = students.map((student) => {
     const evaluation = evaluateEligibility(student, rule, placedUserIds.has(student.userId));
     return { student, evaluation };
   });
+
+  if (filters.eligible === 'true') pool = pool.filter((p) => p.evaluation.eligible);
+  if (filters.eligible === 'false') pool = pool.filter((p) => !p.evaluation.eligible);
+  if (filters.department) {
+    const dep = filters.department.trim().toLowerCase();
+    pool = pool.filter((p) => p.student.department.trim().toLowerCase() === dep);
+  }
+  if (filters.batch) {
+    const bat = filters.batch.trim().toLowerCase();
+    pool = pool.filter((p) => p.student.batch.trim().toLowerCase() === bat);
+  }
+  if (filters.search) {
+    const q = filters.search.toLowerCase();
+    pool = pool.filter(
+      (p) =>
+        p.student.fullName.toLowerCase().includes(q) ||
+        p.student.rollNumber.toLowerCase().includes(q) ||
+        p.student.department.toLowerCase().includes(q) ||
+        p.student.batch.toLowerCase().includes(q)
+    );
+  }
+
+  const asc = filters.sortOrder === 'desc' ? -1 : 1;
+  if (filters.sortBy === 'cgpa') {
+    const dir = filters.sortOrder === 'asc' ? 1 : -1;
+    pool.sort((a, b) => (a.student.cgpa - b.student.cgpa) * dir);
+  } else if (filters.sortBy === 'name') {
+    pool.sort((a, b) => a.student.fullName.localeCompare(b.student.fullName) * asc);
+  } else if (filters.sortOrder === 'desc') {
+    pool.sort((a, b) => b.student.rollNumber.localeCompare(a.student.rollNumber));
+  }
+
+  return pool;
 }
 
-export async function listStudentProfiles(ctx: RequestContext) {
-  return resolveStudentAcademicRecords(ctx, ctx.role === 'student' ? ctx.userId : undefined);
+export async function listStudentProfiles(
+  ctx: RequestContext,
+  filters: z.infer<typeof studentProfilesQuerySchema> = {}
+) {
+  let rows = await resolveStudentAcademicRecords(
+    ctx,
+    ctx.role === 'student' ? ctx.userId : undefined
+  );
+
+  if (filters.department) {
+    const dep = filters.department.trim().toLowerCase();
+    rows = rows.filter((r) => r.department.trim().toLowerCase() === dep);
+  }
+  if (filters.batch) {
+    const bat = filters.batch.trim().toLowerCase();
+    rows = rows.filter((r) => r.batch.trim().toLowerCase() === bat);
+  }
+  if (filters.search) {
+    const q = filters.search.toLowerCase();
+    rows = rows.filter(
+      (r) =>
+        r.fullName.toLowerCase().includes(q) ||
+        r.rollNumber.toLowerCase().includes(q) ||
+        r.department.toLowerCase().includes(q)
+    );
+  }
+  if (filters.sortBy === 'cgpa') {
+    const dir = filters.sortOrder === 'asc' ? 1 : -1;
+    rows = [...rows].sort((a, b) => (a.cgpa - b.cgpa) * dir);
+  } else if (filters.sortBy === 'name') {
+    const dir = filters.sortOrder === 'desc' ? -1 : 1;
+    rows = [...rows].sort((a, b) => a.fullName.localeCompare(b.fullName) * dir);
+  }
+  return rows;
 }
 
-export async function listStudentDirectory(ctx: RequestContext) {
+export async function listStudentDirectory(
+  ctx: RequestContext,
+  filters: z.infer<typeof studentDirectoryQuerySchema> = {}
+) {
   const [peopleRes, enrollmentsResult, profilesRes] = await Promise.all([
     ctx.userClient.from('people').select('id, full_name, role').eq('role', 'student').order('full_name'),
     fetchInstitutionalEnrollmentsMap(ctx),
@@ -671,7 +836,7 @@ export async function listStudentDirectory(ctx: RequestContext) {
     ((profilesRes.data ?? []) as Array<{ user_id: string }>).map((p) => p.user_id)
   );
 
-  return ((peopleRes.data ?? []) as Array<{ id: string; full_name: string }>).map((p) => {
+  let directory = ((peopleRes.data ?? []) as Array<{ id: string; full_name: string }>).map((p) => {
     const enr = enrollmentsResult.enrollments.get(p.id);
     return {
       userId: p.id,
@@ -685,6 +850,17 @@ export async function listStudentDirectory(ctx: RequestContext) {
       cgpa: enr?.cgpa ?? null,
     };
   });
+
+  if (filters.search) {
+    const q = filters.search.toLowerCase();
+    directory = directory.filter(
+      (d) =>
+        d.fullName.toLowerCase().includes(q) ||
+        (d.rollNumber ?? '').toLowerCase().includes(q) ||
+        (d.department ?? '').toLowerCase().includes(q)
+    );
+  }
+  return directory;
 }
 
 export async function upsertStudentProfile(
@@ -915,7 +1091,10 @@ export async function withdrawApplication(ctx: RequestContext, applicationId: st
   return data;
 }
 
-export async function listApplications(ctx: RequestContext) {
+export async function listApplications(
+  ctx: RequestContext,
+  filters: z.infer<typeof applicationsQuerySchema> = {}
+) {
   const [appsRes, interviewsRes, historyRes, students, drivesRes, companiesRes, offersRes, names] =
     await Promise.all([
       ctx.userClient
@@ -973,7 +1152,7 @@ export async function listApplications(ctx: RequestContext) {
     ((offersRes.data ?? []) as OfferRow[]).map((o) => [o.application_id, mapOffer(o)])
   );
 
-  return ((appsRes.data ?? []) as ApplicationRow[]).map((app) => {
+  let records = ((appsRes.data ?? []) as ApplicationRow[]).map((app) => {
     const profile = profileMap.get(app.student_user_id);
     const drive = driveMap.get(app.drive_id);
     return {
@@ -982,12 +1161,14 @@ export async function listApplications(ctx: RequestContext) {
       driveTitle: drive?.title ?? null,
       roleTitle: drive?.role_title ?? null,
       ctcLpa: drive ? Number(drive.ctc_lpa) : null,
+      companyId: drive?.company_id ?? null,
       companyName: drive ? companyMap.get(drive.company_id) ?? null : null,
       studentUserId: app.student_user_id,
       studentName: profile?.fullName ?? names.get(app.student_user_id) ?? 'Student',
       rollNumber: profile?.rollNumber ?? null,
       department: profile?.department ?? null,
       program: profile?.program ?? null,
+      batch: profile?.batch ?? null,
       cgpa: profile ? profile.cgpa : null,
       activeBacklogs: profile ? profile.activeBacklogs : null,
       stage: app.stage,
@@ -1003,6 +1184,40 @@ export async function listApplications(ctx: RequestContext) {
       offer: offerByApp.get(app.id) ?? null,
     };
   });
+
+  if (filters.companyId) records = records.filter((r) => r.companyId === filters.companyId);
+  if (filters.driveId) records = records.filter((r) => r.driveId === filters.driveId);
+  if (filters.stage) records = records.filter((r) => r.stage === filters.stage);
+  if (filters.department) {
+    const dep = filters.department.trim().toLowerCase();
+    records = records.filter((r) => (r.department ?? '').trim().toLowerCase() === dep);
+  }
+  if (filters.batch) {
+    const bat = filters.batch.trim().toLowerCase();
+    records = records.filter((r) => (r.batch ?? '').trim().toLowerCase() === bat);
+  }
+  if (filters.search) {
+    const q = filters.search.toLowerCase();
+    records = records.filter(
+      (r) =>
+        r.studentName.toLowerCase().includes(q) ||
+        (r.rollNumber ?? '').toLowerCase().includes(q) ||
+        (r.companyName ?? '').toLowerCase().includes(q) ||
+        (r.driveTitle ?? '').toLowerCase().includes(q)
+    );
+  }
+
+  if (filters.sortBy === 'cgpa') {
+    const dir = filters.sortOrder === 'asc' ? 1 : -1;
+    records.sort((a, b) => ((a.cgpa ?? 0) - (b.cgpa ?? 0)) * dir);
+  } else if (filters.sortBy === 'studentName') {
+    const dir = filters.sortOrder === 'desc' ? -1 : 1;
+    records.sort((a, b) => a.studentName.localeCompare(b.studentName) * dir);
+  } else if (filters.sortOrder === 'asc') {
+    records.sort((a, b) => a.appliedAt.localeCompare(b.appliedAt));
+  }
+
+  return records;
 }
 
 export async function updateApplicationStage(
@@ -1045,7 +1260,10 @@ export async function updateApplicationStage(
   return data;
 }
 
-export async function listInterviews(ctx: RequestContext) {
+export async function listInterviews(
+  ctx: RequestContext,
+  filters: z.infer<typeof interviewsQuerySchema> = {}
+) {
   const [interviewsRes, appsRes, drivesRes, companiesRes, students, names] = await Promise.all([
     ctx.userClient.from('placement_interviews').select('*').order('scheduled_at', { ascending: true }),
     ctx.userClient.from('placement_applications').select('id, drive_id, student_user_id, stage'),
@@ -1075,7 +1293,7 @@ export async function listInterviews(ctx: RequestContext) {
   );
   const profileMap = new Map(students.map((s) => [s.userId, s]));
 
-  return ((interviewsRes.data ?? []) as InterviewRow[]).map((row) => {
+  let records = ((interviewsRes.data ?? []) as InterviewRow[]).map((row) => {
     const app = appMap.get(row.application_id);
     const drive = app ? driveMap.get(app.drive_id) : undefined;
     const prof = app ? profileMap.get(app.student_user_id) : undefined;
@@ -1091,6 +1309,34 @@ export async function listInterviews(ctx: RequestContext) {
       applicationStage: app?.stage ?? null,
     };
   });
+
+  if (filters.mode) records = records.filter((iv) => iv.mode === filters.mode);
+  if (filters.result) records = records.filter((iv) => iv.result === filters.result);
+  if (filters.statusGroup === 'upcoming') {
+    records = records.filter((iv) => ['scheduled', 'rescheduled'].includes(iv.result));
+  } else if (filters.statusGroup === 'completed') {
+    records = records.filter((iv) => !['scheduled', 'rescheduled'].includes(iv.result));
+  }
+  if (filters.search) {
+    const q = filters.search.toLowerCase();
+    records = records.filter(
+      (iv) =>
+        (iv.studentName ?? '').toLowerCase().includes(q) ||
+        (iv.rollNumber ?? '').toLowerCase().includes(q) ||
+        (iv.companyName ?? '').toLowerCase().includes(q) ||
+        iv.roundName.toLowerCase().includes(q) ||
+        (iv.interviewerName ?? '').toLowerCase().includes(q)
+    );
+  }
+
+  if (filters.sortBy === 'roundNumber') {
+    const dir = filters.sortOrder === 'desc' ? -1 : 1;
+    records.sort((a, b) => (a.roundNumber - b.roundNumber) * dir);
+  } else if (filters.sortOrder === 'desc') {
+    records.sort((a, b) => b.scheduledAt.localeCompare(a.scheduledAt));
+  }
+
+  return records;
 }
 
 export async function scheduleInterview(
@@ -1173,7 +1419,10 @@ export async function updateInterview(
   return mapInterview(data as InterviewRow);
 }
 
-export async function listOffers(ctx: RequestContext) {
+export async function listOffers(
+  ctx: RequestContext,
+  filters: z.infer<typeof offersQuerySchema> = {}
+) {
   const [offersRes, companiesRes, drivesRes, students, names] = await Promise.all([
     ctx.userClient.from('placement_offers').select('*').order('issued_at', { ascending: false }),
     ctx.userClient.from('placement_companies').select('id, name'),
@@ -1193,7 +1442,7 @@ export async function listOffers(ctx: RequestContext) {
   );
   const profileMap = new Map(students.map((s) => [s.userId, s]));
 
-  return ((offersRes.data ?? []) as OfferRow[]).map((row) => {
+  let records = ((offersRes.data ?? []) as OfferRow[]).map((row) => {
     const prof = profileMap.get(row.student_user_id);
     return {
       ...mapOffer(row),
@@ -1204,6 +1453,32 @@ export async function listOffers(ctx: RequestContext) {
       driveTitle: driveMap.get(row.drive_id) ?? null,
     };
   });
+
+  if (filters.status) records = records.filter((o) => o.status === filters.status);
+  if (filters.companyId) records = records.filter((o) => o.companyId === filters.companyId);
+  if (filters.search) {
+    const q = filters.search.toLowerCase();
+    records = records.filter(
+      (o) =>
+        (o.studentName ?? '').toLowerCase().includes(q) ||
+        (o.rollNumber ?? '').toLowerCase().includes(q) ||
+        (o.companyName ?? '').toLowerCase().includes(q) ||
+        o.offeredRole.toLowerCase().includes(q) ||
+        (o.offerReference ?? '').toLowerCase().includes(q)
+    );
+  }
+
+  const order = filters.sortOrder === 'asc' ? 1 : -1;
+  if (filters.sortBy === 'packageCtcLpa') {
+    records.sort((a, b) => (a.packageCtcLpa - b.packageCtcLpa) * order);
+  } else if (filters.sortBy === 'offerDeadline') {
+    const dir = filters.sortOrder === 'desc' ? -1 : 1;
+    records.sort((a, b) => (a.offerDeadline ?? '9999-12-31').localeCompare(b.offerDeadline ?? '9999-12-31') * dir);
+  } else if (filters.sortOrder === 'asc') {
+    records.sort((a, b) => a.issuedAt.localeCompare(b.issuedAt));
+  }
+
+  return records;
 }
 
 export async function issueOffer(
@@ -1293,6 +1568,45 @@ export async function updateOfferStatus(
         'INVALID_OFFER_TRANSITION',
         'Students can only accept or decline a pending offer.'
       );
+    }
+    if (input.status === 'accepted') {
+      const todayUtc = new Date().toISOString().slice(0, 10);
+      if (existing.offer_deadline && todayUtc > String(existing.offer_deadline)) {
+        throw new ApiError(
+          422,
+          'OFFER_EXPIRED',
+          'The response deadline for this placement offer has already passed.'
+        );
+      }
+
+      const [existingAcceptedRes, driveRuleRes] = await Promise.all([
+        ctx.userClient
+          .from('placement_offers')
+          .select('id')
+          .eq('student_user_id', ctx.userId)
+          .eq('status', 'accepted'),
+        ctx.userClient
+          .from('placement_eligibility_rules')
+          .select('allow_already_placed')
+          .eq('drive_id', existing.drive_id)
+          .maybeSingle(),
+      ]);
+      if (existingAcceptedRes.error) throw existingAcceptedRes.error;
+      if (driveRuleRes.error) throw driveRuleRes.error;
+
+      const hasOtherAccepted = ((existingAcceptedRes.data ?? []) as Array<{ id: string }>).some(
+        (row) => row.id !== offerId
+      );
+      const allowMultiple = Boolean(
+        (driveRuleRes.data as { allow_already_placed?: boolean } | null)?.allow_already_placed
+      );
+      if (hasOtherAccepted && !allowMultiple) {
+        throw new ApiError(
+          422,
+          'ALREADY_PLACED',
+          'You have already accepted an active placement offer under institutional placement policy.'
+        );
+      }
     }
   }
 
@@ -1457,8 +1771,13 @@ export async function getOverviewAndReports(
   const placementPct = profiles.length > 0 ? (placedIds.size / profiles.length) * 100 : 0;
 
   const totalAppsCount = activeApps.length;
+  const interviewCandidatesCount = activeApps.filter((a) =>
+    ['interview', 'selected'].includes(a.stage)
+  ).length;
   const shortlistRatePct =
     totalAppsCount > 0 ? Number(((shortlistedCandidates / totalAppsCount) * 100).toFixed(1)) : 0;
+  const interviewRatePct =
+    totalAppsCount > 0 ? Number(((interviewCandidatesCount / totalAppsCount) * 100).toFixed(1)) : 0;
   const selectionRatePct =
     totalAppsCount > 0 ? Number(((selectedIds.size / totalAppsCount) * 100).toFixed(1)) : 0;
   const offerAcceptancePct =
@@ -1520,6 +1839,64 @@ export async function getOverviewAndReports(
       highestPackageLpa: dPkgs.length > 0 ? Math.max(...dPkgs) : 0,
     };
   });
+
+  const batchSet = Array.from(new Set(profiles.map((p) => p.batch || 'General'))).sort();
+  const batchReports = batchSet.map((batch) => {
+    const bProfiles = profiles.filter((p) => (p.batch || 'General') === batch);
+    const bIds = new Set(bProfiles.map((p) => p.userId));
+    const bEligible = bProfiles.filter((stu) =>
+      openDrives.some((d) =>
+        evaluateEligibility(stu, ruleMap.get(d.id) ?? mapRule(undefined), placedIds.has(stu.userId))
+          .eligible
+      )
+    ).length;
+    const bApplicants = new Set(
+      activeApps.filter((a) => bIds.has(a.student_user_id)).map((a) => a.student_user_id)
+    );
+    const bAccepted = acceptedOffers.filter((o) => bIds.has(o.student_user_id));
+    const bPlacedIds = new Set(bAccepted.map((o) => o.student_user_id));
+    const bPkgs = bAccepted.map((o) => Number(o.package_ctc_lpa));
+
+    return {
+      batch,
+      totalStudents: bProfiles.length,
+      eligibleStudents: bEligible,
+      applicantsCount: bApplicants.size,
+      placedStudents: bPlacedIds.size,
+      placementPercentage:
+        bProfiles.length > 0 ? Number(((bPlacedIds.size / bProfiles.length) * 100).toFixed(1)) : 0,
+      avgPackageLpa:
+        bPkgs.length > 0 ? Number((bPkgs.reduce((s, p) => s + p, 0) / bPkgs.length).toFixed(2)) : 0,
+      highestPackageLpa: bPkgs.length > 0 ? Math.max(...bPkgs) : 0,
+    };
+  });
+
+  const packageBuckets = [
+    { label: '< 5 LPA', min: 0, max: 5 },
+    { label: '5 - 10 LPA', min: 5, max: 10 },
+    { label: '10 - 15 LPA', min: 10, max: 15 },
+    { label: '15 - 20 LPA', min: 15, max: 20 },
+    { label: '20+ LPA', min: 20, max: Number.POSITIVE_INFINITY },
+  ];
+  const packageDistribution = packageBuckets.map((bucket) => ({
+    label: bucket.label,
+    count: acceptedOffers.filter((o) => {
+      const ctc = Number(o.package_ctc_lpa);
+      return ctc >= bucket.min && ctc < bucket.max;
+    }).length,
+  }));
+
+  const upcomingDeadlines = [...openDrives]
+    .sort((a, b) => a.application_deadline.localeCompare(b.application_deadline))
+    .slice(0, 6)
+    .map((d) =>
+      mapDrive(
+        d,
+        undefined,
+        companyMap.get(d.company_id)?.name ?? null,
+        activeApps.filter((a) => a.drive_id === d.id).length
+      )
+    );
 
   const driveReports = drives.map((d) => {
     const dApps = activeApps.filter((a) => a.drive_id === d.id);
@@ -1596,10 +1973,12 @@ export async function getOverviewAndReports(
       minPackageLpa: Number(minPkg.toFixed(2)),
       highestPackageLpa: Number(maxPkg.toFixed(2)),
       shortlistRatePct,
+      interviewRatePct,
       selectionRatePct,
       offerAcceptancePct,
     },
     upcomingInterviews,
+    upcomingDeadlines,
     recentActivities,
     activeDrives: openDrives.slice(0, 6).map((d) =>
       mapDrive(
@@ -1611,6 +1990,8 @@ export async function getOverviewAndReports(
     ),
     companyReports,
     departmentReports,
+    batchReports,
     driveReports,
+    packageDistribution,
   };
 }

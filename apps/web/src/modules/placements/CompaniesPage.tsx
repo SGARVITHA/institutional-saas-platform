@@ -64,6 +64,7 @@ export function CompaniesPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [tierFilter, setTierFilter] = useState('all');
+  const [sortBy, setSortBy] = useState<'newest' | 'name' | 'drives'>('newest');
   const [page, setPage] = useState(1);
 
   const [formOpen, setFormOpen] = useState(false);
@@ -97,7 +98,7 @@ export function CompaniesPage() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return companies.filter((c) => {
+    const list = companies.filter((c) => {
       if (statusFilter !== 'all' && c.status !== statusFilter) return false;
       if (tierFilter !== 'all' && c.tier !== tierFilter) return false;
       if (!q) return true;
@@ -108,7 +109,12 @@ export function CompaniesPage() {
         c.contactName.toLowerCase().includes(q)
       );
     });
-  }, [companies, search, statusFilter, tierFilter]);
+    return [...list].sort((a, b) => {
+      if (sortBy === 'name') return a.name.localeCompare(b.name);
+      if (sortBy === 'drives') return b.driveCount - a.driveCount;
+      return b.createdAt.localeCompare(a.createdAt);
+    });
+  }, [companies, search, statusFilter, tierFilter, sortBy]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const paged = useMemo(() => {
@@ -271,6 +277,20 @@ export function CompaniesPage() {
               { value: 'dream', label: 'Dream' },
               { value: 'core', label: 'Core' },
               { value: 'standard', label: 'Standard' },
+            ]}
+            className="w-full md:w-44"
+          />
+          <Select
+            aria-label="Sort companies"
+            value={sortBy}
+            onChange={(e) => {
+              setSortBy(e.target.value as 'newest' | 'name' | 'drives');
+              setPage(1);
+            }}
+            options={[
+              { value: 'newest', label: 'Newest First' },
+              { value: 'name', label: 'Name (A-Z)' },
+              { value: 'drives', label: 'Most Drives' },
             ]}
             className="w-full md:w-44"
           />

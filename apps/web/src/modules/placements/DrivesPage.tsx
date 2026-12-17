@@ -110,6 +110,7 @@ export function DrivesPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [typeFilter, setTypeFilter] = useState('all');
+  const [sortBy, setSortBy] = useState<'newest' | 'deadline' | 'ctc' | 'applicants'>('newest');
   const [page, setPage] = useState(1);
 
   const [formOpen, setFormOpen] = useState(false);
@@ -151,7 +152,7 @@ export function DrivesPage() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return drives.filter((d) => {
+    const list = drives.filter((d) => {
       if (statusFilter !== 'all' && d.status !== statusFilter) return false;
       if (typeFilter !== 'all' && d.employmentType !== typeFilter) return false;
       if (!q) return true;
@@ -162,7 +163,13 @@ export function DrivesPage() {
         d.workLocation.toLowerCase().includes(q)
       );
     });
-  }, [drives, search, statusFilter, typeFilter]);
+    return [...list].sort((a, b) => {
+      if (sortBy === 'deadline') return a.applicationDeadline.localeCompare(b.applicationDeadline);
+      if (sortBy === 'ctc') return b.ctcLpa - a.ctcLpa;
+      if (sortBy === 'applicants') return b.applicantsCount - a.applicantsCount;
+      return b.createdAt.localeCompare(a.createdAt);
+    });
+  }, [drives, search, statusFilter, typeFilter, sortBy]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const paged = useMemo(() => {
@@ -378,6 +385,21 @@ export function DrivesPage() {
             ]}
             className="w-full md:w-48"
           />
+          <Select
+            aria-label="Sort drives"
+            value={sortBy}
+            onChange={(e) => {
+              setSortBy(e.target.value as 'newest' | 'deadline' | 'ctc' | 'applicants');
+              setPage(1);
+            }}
+            options={[
+              { value: 'newest', label: 'Newest First' },
+              { value: 'deadline', label: 'Earliest Deadline' },
+              { value: 'ctc', label: 'Highest CTC' },
+              { value: 'applicants', label: 'Most Applicants' },
+            ]}
+            className="w-full md:w-44"
+          />
         </div>
       </Card>
 
@@ -497,6 +519,15 @@ export function DrivesPage() {
                         Complete
                       </Button>
                     </>
+                  )}
+                  {(drive.status === 'draft' || drive.status === 'open' || drive.status === 'closed') && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setStatusAction({ drive, nextStatus: 'cancelled' })}
+                    >
+                      Archive / Cancel
+                    </Button>
                   )}
                 </div>
               </div>
@@ -727,7 +758,7 @@ export function DrivesPage() {
                       key={d.code}
                       type="button"
                       onClick={() => toggleCatalogChip('allowedDepartmentsText', d.code)}
-                      className="text-[11px] px-2 py-0.5 rounded-full border border-border bg-surface-2 hover:bg-ivory text-text cursor-pointer"
+                      className="text-[12px] px-2 py-0.5 rounded-full border border-border bg-surface-2 hover:bg-ivory text-text cursor-pointer"
                     >
                       + {d.code}
                     </button>
@@ -750,7 +781,7 @@ export function DrivesPage() {
                       key={p}
                       type="button"
                       onClick={() => toggleCatalogChip('allowedProgramsText', p)}
-                      className="text-[11px] px-2 py-0.5 rounded-full border border-border bg-surface-2 hover:bg-ivory text-text cursor-pointer"
+                      className="text-[12px] px-2 py-0.5 rounded-full border border-border bg-surface-2 hover:bg-ivory text-text cursor-pointer"
                     >
                       + {p}
                     </button>
@@ -787,10 +818,10 @@ export function DrivesPage() {
               onChange={(e) => setForm((f) => ({ ...f, allowAlreadyPlaced: e.target.checked }))}
             />
 
-            <FormField id="el-req" label="Additional Requirements">
+            <FormField id="el-req" label="Selection Process / Rounds & Additional Requirements">
               <TextInput
                 id="el-req"
-                placeholder="e.g., Strong DSA and backend portfolio"
+                placeholder="e.g., Round 1: Online Assessment -> Round 2: Technical -> Round 3: HR"
                 value={form.additionalRequirements}
                 onChange={(e) =>
                   setForm((f) => ({ ...f, additionalRequirements: e.target.value }))
@@ -844,6 +875,9 @@ export function DrivesPage() {
                 Eligibility: CGPA &ge; {detailDrive.eligibility.minCgpa.toFixed(2)}, Max Backlogs &le;{' '}
                 {detailDrive.eligibility.maxActiveBacklogs}
               </p>
+              {detailDrive.eligibility.additionalRequirements && (
+                <p>Selection & Requirements: {detailDrive.eligibility.additionalRequirements}</p>
+              )}
             </div>
 
             <div>

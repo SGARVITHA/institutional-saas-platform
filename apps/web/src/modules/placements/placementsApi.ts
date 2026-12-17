@@ -198,12 +198,14 @@ export interface ApplicationRecord {
   driveTitle: string | null;
   roleTitle: string | null;
   ctcLpa: number | null;
+  companyId: string | null;
   companyName: string | null;
   studentUserId: string;
   studentName: string;
   rollNumber: string | null;
   department: string | null;
   program: string | null;
+  batch: string | null;
   cgpa: number | null;
   activeBacklogs: number | null;
   stage: ApplicationStage;
@@ -253,10 +255,12 @@ export interface PlacementOverviewResponse {
     minPackageLpa: number;
     highestPackageLpa: number;
     shortlistRatePct: number;
+    interviewRatePct: number;
     selectionRatePct: number;
     offerAcceptancePct: number;
   };
   upcomingInterviews: InterviewRecord[];
+  upcomingDeadlines: DriveRecord[];
   recentActivities: RecentPlacementActivity[];
   activeDrives: DriveRecord[];
   companyReports: Array<{
@@ -282,6 +286,16 @@ export interface PlacementOverviewResponse {
     avgPackageLpa: number;
     highestPackageLpa: number;
   }>;
+  batchReports: Array<{
+    batch: string;
+    totalStudents: number;
+    eligibleStudents: number;
+    applicantsCount: number;
+    placedStudents: number;
+    placementPercentage: number;
+    avgPackageLpa: number;
+    highestPackageLpa: number;
+  }>;
   driveReports: Array<{
     driveId: string;
     driveTitle: string;
@@ -294,6 +308,10 @@ export interface PlacementOverviewResponse {
     interviewCount: number;
     selectedCount: number;
     acceptedOffersCount: number;
+  }>;
+  packageDistribution: Array<{
+    label: string;
+    count: number;
   }>;
 }
 

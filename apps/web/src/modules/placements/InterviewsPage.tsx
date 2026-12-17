@@ -33,6 +33,9 @@ export function InterviewsPage() {
   const [tab, setTab] = useState<'upcoming' | 'completed' | 'all'>('upcoming');
   const [search, setSearch] = useState('');
   const [modeFilter, setModeFilter] = useState('all');
+  const [sortBy, setSortBy] = useState<'soonest' | 'latest' | 'round'>('soonest');
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 10;
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<InterviewRecord | null>(null);
@@ -77,7 +80,7 @@ export function InterviewsPage() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return interviews.filter((iv) => {
+    const list = interviews.filter((iv) => {
       if (tab === 'upcoming' && !['scheduled', 'rescheduled'].includes(iv.result)) return false;
       if (tab === 'completed' && ['scheduled', 'rescheduled'].includes(iv.result)) return false;
       if (modeFilter !== 'all' && iv.mode !== modeFilter) return false;
@@ -90,7 +93,19 @@ export function InterviewsPage() {
         (iv.interviewerName ?? '').toLowerCase().includes(q)
       );
     });
-  }, [interviews, tab, modeFilter, search]);
+    return [...list].sort((a, b) => {
+      if (sortBy === 'latest') return b.scheduledAt.localeCompare(a.scheduledAt);
+      if (sortBy === 'round') return a.roundNumber - b.roundNumber;
+      return a.scheduledAt.localeCompare(b.scheduledAt);
+    });
+  }, [interviews, tab, modeFilter, search, sortBy]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const paged = useMemo(() => {
+    const safePage = Math.min(page, totalPages);
+    const start = (safePage - 1) * PAGE_SIZE;
+    return filtered.slice(start, start + PAGE_SIZE);
+  }, [filtered, page, totalPages]);
 
   const openScheduleModal = () => {
     setEditing(null);
@@ -191,7 +206,10 @@ export function InterviewsPage() {
       <Tabs
         ariaLabel="Interview view"
         activeId={tab}
-        onChange={(id) => setTab(id as 'upcoming' | 'completed' | 'all')}
+        onChange={(id) => {
+          setTab(id as 'upcoming' | 'completed' | 'all');
+          setPage(1);
+        }}
         items={[
           { id: 'upcoming', label: 'Upcoming & Active' },
           { id: 'completed', label: 'Completed' },
@@ -203,20 +221,43 @@ export function InterviewsPage() {
         <div className="flex flex-col md:flex-row gap-3">
           <SearchInput
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            onClear={() => setSearch('')}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+            onClear={() => {
+              setSearch('');
+              setPage(1);
+            }}
             placeholder="Search candidate, company, round, or interviewer..."
             className="flex-1"
           />
           <Select
             aria-label="Filter by mode"
             value={modeFilter}
-            onChange={(e) => setModeFilter(e.target.value)}
+            onChange={(e) => {
+              setModeFilter(e.target.value);
+              setPage(1);
+            }}
             options={[
               { value: 'all', label: 'All Modes' },
               { value: 'online', label: 'Online' },
               { value: 'in_person', label: 'In Person' },
               { value: 'phone', label: 'Phone' },
+            ]}
+            className="w-full md:w-44"
+          />
+          <Select
+            aria-label="Sort interviews"
+            value={sortBy}
+            onChange={(e) => {
+              setSortBy(e.target.value as 'soonest' | 'latest' | 'round');
+              setPage(1);
+            }}
+            options={[
+              { value: 'soonest', label: 'Earliest Scheduled' },
+              { value: 'latest', label: 'Latest Scheduled' },
+              { value: 'round', label: 'Round Number' },
             ]}
             className="w-full md:w-44"
           />
@@ -236,7 +277,7 @@ export function InterviewsPage() {
         />
       ) : (
         <div className="space-y-3">
-          {filtered.map((iv) => (
+          {paged.map((iv) => (
             <Card key={iv.id} padding="md">
               <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
                 <div className="space-y-1 min-w-0">
@@ -273,6 +314,31 @@ export function InterviewsPage() {
               </div>
             </Card>
           ))}
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between pt-2 text-[13px] text-text-2">
+              <span className="num">
+                Page {Math.min(page, totalPages)} of {totalPages} ({filtered.length} interviews)
+              </span>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                >
+                  Previous
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={page >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

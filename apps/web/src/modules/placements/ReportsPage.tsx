@@ -23,7 +23,7 @@ import {
 export function ReportsPage() {
   const [data, setData] = useState<PlacementOverviewResponse | null>(null);
   const [catalog, setCatalog] = useState<AcademicCatalog | null>(null);
-  const [tab, setTab] = useState<'company' | 'department' | 'drive'>('company');
+  const [tab, setTab] = useState<'company' | 'department' | 'batch' | 'drive'>('company');
   const [department, setDepartment] = useState('all');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
@@ -110,6 +110,33 @@ export function ReportsPage() {
           d.placementPercentage.toFixed(1),
           d.avgPackageLpa.toFixed(2),
           d.highestPackageLpa.toFixed(2),
+        ])
+      );
+      return;
+    }
+
+    if (tab === 'batch') {
+      downloadCsv(
+        'placement-batch-report.csv',
+        [
+          'Batch',
+          'Total Students',
+          'Eligible Students',
+          'Applicants',
+          'Placed Students',
+          'Placement %',
+          'Avg CTC (LPA)',
+          'Highest CTC (LPA)',
+        ],
+        data.batchReports.map((b) => [
+          b.batch,
+          b.totalStudents,
+          b.eligibleStudents,
+          b.applicantsCount,
+          b.placedStudents,
+          b.placementPercentage.toFixed(1),
+          b.avgPackageLpa.toFixed(2),
+          b.highestPackageLpa.toFixed(2),
         ])
       );
       return;
@@ -251,32 +278,64 @@ export function ReportsPage() {
               </p>
             </Card>
             <Card padding="md">
-              <p className="text-[12px] text-text-2">Offer Acceptance Rate</p>
+              <p className="text-[12px] text-text-2">Interview &amp; Selection</p>
+              <p className="text-[28px] font-semibold text-text num mt-1">
+                {data.metrics.selectionRatePct.toFixed(1)}%
+              </p>
+              <p className="text-[12px] text-text-2 num mt-1">
+                {data.metrics.interviewRatePct.toFixed(1)}% reached interview ·{' '}
+                {data.metrics.selectedStudents} selected
+              </p>
+            </Card>
+            <Card padding="md">
+              <p className="text-[12px] text-text-2">Offer Acceptance &amp; CTC</p>
               <p className="text-[28px] font-semibold text-text num mt-1">
                 {data.metrics.offerAcceptancePct.toFixed(1)}%
               </p>
               <p className="text-[12px] text-text-2 num mt-1">
-                {data.metrics.acceptedOffersCount} / {data.metrics.totalOffers} offers accepted
-              </p>
-            </Card>
-            <Card padding="md">
-              <p className="text-[12px] text-text-2">Package Range (Accepted)</p>
-              <p className="text-[20px] font-semibold text-text num mt-1">
-                {formatLpa(data.metrics.averagePackageLpa)} avg
-              </p>
-              <p className="text-[12px] text-text-2 num mt-1">
-                {formatLpa(data.metrics.minPackageLpa)} – {formatLpa(data.metrics.highestPackageLpa)}
+                Avg {formatLpa(data.metrics.averagePackageLpa)} ({formatLpa(data.metrics.minPackageLpa)} –{' '}
+                {formatLpa(data.metrics.highestPackageLpa)})
               </p>
             </Card>
           </div>
 
+          <Card padding="lg" className="space-y-4">
+            <div>
+              <h2 className="text-[16px] font-semibold text-text">
+                Accepted Offer Package Distribution
+              </h2>
+              <p className="text-[13px] text-text-2">
+                Distribution of accepted compensation packages across salary bands
+              </p>
+            </div>
+            {data.metrics.acceptedOffersCount === 0 ? (
+              <EmptyState
+                title="No accepted offers yet"
+                description="Package distribution charts populate automatically when students accept offers."
+                icon={<BarChart3 className="h-5 w-5" />}
+              />
+            ) : (
+              <BarChart
+                items={data.packageDistribution.map((b, idx) => ({
+                  label: b.label,
+                  value: b.count,
+                  tone: idx % 2 === 0 ? 'terracotta-500' : 'olive',
+                }))}
+                max={Math.max(1, ...data.packageDistribution.map((b) => b.count))}
+                yLabels={['0', String(Math.max(1, ...data.packageDistribution.map((b) => b.count)))]}
+                unitSuffix=" offers"
+              />
+            )}
+          </Card>
+
           <Tabs
             ariaLabel="Report categories"
             activeId={tab}
-            onChange={(id) => setTab(id as 'company' | 'department' | 'drive')}
+            onChange={(id) => setTab(id as 'company' | 'department' | 'batch' | 'drive')}
             items={[
               { id: 'company', label: 'Company-wise' },
               { id: 'department', label: 'Department-wise' },
+              { id: 'batch', label: 'Batch-wise' },
               { id: 'drive', label: 'Drive-wise' },
             ]}
           />
@@ -396,6 +455,76 @@ export function ReportsPage() {
                 </div>
               )}
             </Card>
+          )}
+
+          {tab === 'batch' && (
+            <>
+              <Card padding="lg" className="space-y-4">
+                <div>
+                  <h2 className="text-[16px] font-semibold text-text">
+                    Batch Placement Percentage
+                  </h2>
+                  <p className="text-[13px] text-text-2">
+                    Cohort placement outcomes grouped by institutional batch
+                  </p>
+                </div>
+                {data.batchReports.length === 0 ? (
+                  <EmptyState
+                    title="No batch records yet"
+                    description="Batch placement statistics appear once student cohorts are configured."
+                    icon={<BarChart3 className="h-5 w-5" />}
+                  />
+                ) : (
+                  <BarChart
+                    items={data.batchReports.map((b, idx) => ({
+                      label: b.batch,
+                      value: b.placementPercentage,
+                      tone: idx % 2 === 0 ? 'olive' : 'terracotta-500',
+                    }))}
+                    max={100}
+                    yLabels={['25%', '50%', '75%', '100%']}
+                    unitSuffix="%"
+                  />
+                )}
+              </Card>
+
+              {data.batchReports.length > 0 && (
+                <Card padding="none">
+                  <div className="overflow-x-auto">
+                    <table className="w-full border-collapse text-left">
+                      <thead>
+                        <tr className="border-b border-border bg-surface-2">
+                          <th className="py-2.5 px-4 text-[12px] font-medium text-text-2">Batch</th>
+                          <th className="py-2.5 px-4 text-[12px] font-medium text-text-2">Students</th>
+                          <th className="py-2.5 px-4 text-[12px] font-medium text-text-2">Eligible</th>
+                          <th className="py-2.5 px-4 text-[12px] font-medium text-text-2">Applicants</th>
+                          <th className="py-2.5 px-4 text-[12px] font-medium text-text-2">Placed</th>
+                          <th className="py-2.5 px-4 text-[12px] font-medium text-text-2">Rate</th>
+                          <th className="py-2.5 px-4 text-[12px] font-medium text-text-2">Avg CTC</th>
+                          <th className="py-2.5 px-4 text-[12px] font-medium text-text-2">Highest CTC</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-divider">
+                        {data.batchReports.map((b) => (
+                          <tr key={b.batch} className="hover:bg-ivory">
+                            <td className="py-3 px-4 text-[13px] font-semibold text-text num">{b.batch}</td>
+                            <td className="py-3 px-4 text-[13px] num">{b.totalStudents}</td>
+                            <td className="py-3 px-4 text-[13px] num">{b.eligibleStudents}</td>
+                            <td className="py-3 px-4 text-[13px] num">{b.applicantsCount}</td>
+                            <td className="py-3 px-4 text-[13px] num">{b.placedStudents}</td>
+                            <td className="py-3 px-4 text-[13px] font-medium num">
+                              {b.placementPercentage.toFixed(1)}%
+                            </td>
+                            <td className="py-3 px-4 text-[13px] num">{formatLpa(b.avgPackageLpa)}</td>
+                            <td className="py-3 px-4 text-[13px] num">{formatLpa(b.highestPackageLpa)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </Card>
+              )}
+            </>
           )}
 
           {tab === 'drive' && (

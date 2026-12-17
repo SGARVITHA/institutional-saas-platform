@@ -95,6 +95,8 @@ export function StudentPlacementsPage({
   const [typeFilter, setTypeFilter] = useState('all');
   const [onlyEligible, setOnlyEligible] = useState(false);
   const [sortBy, setSortBy] = useState<'deadline' | 'ctc' | 'company'>('deadline');
+  const [oppPage, setOppPage] = useState(1);
+  const OPP_PAGE_SIZE = 10;
 
   const [detailDrive, setDetailDrive] = useState<DriveRecord | null>(null);
   const [applyDrive, setApplyDrive] = useState<DriveRecord | null>(null);
@@ -209,6 +211,13 @@ export function StudentPlacementsPage({
       return new Date(a.applicationDeadline).getTime() - new Date(b.applicationDeadline).getTime();
     });
   }, [drives, search, companyFilter, deptFilter, workModeFilter, typeFilter, onlyEligible, sortBy]);
+
+  const oppTotalPages = Math.max(1, Math.ceil(filteredDrives.length / OPP_PAGE_SIZE));
+  const pagedDrives = useMemo(() => {
+    const safePage = Math.min(oppPage, oppTotalPages);
+    const start = (safePage - 1) * OPP_PAGE_SIZE;
+    return filteredDrives.slice(start, start + OPP_PAGE_SIZE);
+  }, [filteredDrives, oppPage, oppTotalPages]);
 
   const openApplyModal = (drive: DriveRecord) => {
     setApplyDrive(drive);
@@ -343,8 +352,14 @@ export function StudentPlacementsPage({
                   <div className="md:col-span-3">
                     <SearchInput
                       value={search}
-                      onChange={(e) => setSearch(e.target.value)}
-                      onClear={() => setSearch('')}
+                      onChange={(e) => {
+                        setSearch(e.target.value);
+                        setOppPage(1);
+                      }}
+                      onClear={() => {
+                        setSearch('');
+                        setOppPage(1);
+                      }}
                       placeholder="Search company, role, location..."
                     />
                   </div>
@@ -352,7 +367,10 @@ export function StudentPlacementsPage({
                     <Select
                       aria-label="Filter by company"
                       value={companyFilter}
-                      onChange={(e) => setCompanyFilter(e.target.value)}
+                      onChange={(e) => {
+                        setCompanyFilter(e.target.value);
+                        setOppPage(1);
+                      }}
                       options={[
                         { value: 'all', label: 'All Companies' },
                         ...companies.map((c) => ({ value: c.id, label: c.name })),
@@ -363,7 +381,10 @@ export function StudentPlacementsPage({
                     <Select
                       aria-label="Filter by department"
                       value={deptFilter}
-                      onChange={(e) => setDeptFilter(e.target.value)}
+                      onChange={(e) => {
+                        setDeptFilter(e.target.value);
+                        setOppPage(1);
+                      }}
                       options={[
                         { value: 'all', label: 'All Departments' },
                         ...departmentOptions.map((d) => ({ value: d, label: d })),
@@ -374,7 +395,10 @@ export function StudentPlacementsPage({
                     <Select
                       aria-label="Filter by work mode"
                       value={workModeFilter}
-                      onChange={(e) => setWorkModeFilter(e.target.value)}
+                      onChange={(e) => {
+                        setWorkModeFilter(e.target.value);
+                        setOppPage(1);
+                      }}
                       options={[
                         { value: 'all', label: 'All Work Modes' },
                         { value: 'on_site', label: 'On-site' },
@@ -387,7 +411,10 @@ export function StudentPlacementsPage({
                     <Select
                       aria-label="Filter by job type"
                       value={typeFilter}
-                      onChange={(e) => setTypeFilter(e.target.value)}
+                      onChange={(e) => {
+                        setTypeFilter(e.target.value);
+                        setOppPage(1);
+                      }}
                       options={[
                         { value: 'all', label: 'All Types' },
                         { value: 'full_time', label: 'Full Time' },
@@ -398,7 +425,10 @@ export function StudentPlacementsPage({
                     <Select
                       aria-label="Sort drives"
                       value={sortBy}
-                      onChange={(e) => setSortBy(e.target.value as 'deadline' | 'ctc' | 'company')}
+                      onChange={(e) => {
+                        setSortBy(e.target.value as 'deadline' | 'ctc' | 'company');
+                        setOppPage(1);
+                      }}
                       options={[
                         { value: 'deadline', label: 'Deadline' },
                         { value: 'ctc', label: 'Highest CTC' },
@@ -412,7 +442,10 @@ export function StudentPlacementsPage({
                     id="only-eligible"
                     label="Show only drives where I meet all eligibility criteria"
                     checked={onlyEligible}
-                    onChange={(e) => setOnlyEligible(e.target.checked)}
+                    onChange={(e) => {
+                      setOnlyEligible(e.target.checked);
+                      setOppPage(1);
+                    }}
                   />
                 </div>
               </Card>
@@ -425,7 +458,7 @@ export function StudentPlacementsPage({
                 />
               ) : (
                 <div className="space-y-4">
-                  {filteredDrives.map((drive) => {
+                  {pagedDrives.map((drive) => {
                     const existingApp = appByDrive.get(drive.id);
                     const isOpenWindow =
                       drive.status === 'open' &&
@@ -494,6 +527,32 @@ export function StudentPlacementsPage({
                       </Card>
                     );
                   })}
+                  {oppTotalPages > 1 && (
+                    <div className="flex items-center justify-between pt-2 text-[13px] text-text-2">
+                      <span className="num">
+                        Page {Math.min(oppPage, oppTotalPages)} of {oppTotalPages} (
+                        {filteredDrives.length} opportunities)
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          disabled={oppPage <= 1}
+                          onClick={() => setOppPage((p) => Math.max(1, p - 1))}
+                        >
+                          Previous
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          disabled={oppPage >= oppTotalPages}
+                          onClick={() => setOppPage((p) => Math.min(oppTotalPages, p + 1))}
+                        >
+                          Next
+                        </Button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -554,7 +613,7 @@ export function StudentPlacementsPage({
                             return (
                               <div
                                 key={st}
-                                className={`px-2.5 py-1.5 rounded-(--radius-control) border text-center text-[11px] font-medium ${
+                                className={`px-2.5 py-1.5 rounded-(--radius-control) border text-center text-[12px] font-medium ${
                                   reached
                                     ? 'bg-ivory border-terracotta-600 text-terracotta-600'
                                     : 'bg-surface-2 border-border text-text-2'
@@ -671,31 +730,50 @@ export function StudentPlacementsPage({
                           {offer.joiningDate ? ` · Joining ${formatDate(offer.joiningDate)}` : ''}
                           {offer.offerReference ? ` · Ref: ${offer.offerReference}` : ''}
                         </p>
+                        {offer.respondedAt && (
+                          <p className="text-[12px] text-text-2 num">
+                            Response recorded on {formatDateTime(offer.respondedAt)} ({labelize(offer.status)})
+                          </p>
+                        )}
                         {offer.notes && <p className="text-[13px] text-text-2">{offer.notes}</p>}
                       </div>
 
-                      {offer.status === 'pending' && (
-                        <div className="flex items-center gap-2 shrink-0">
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={() =>
-                              setOfferActionTarget({ offer, decision: 'declined' })
-                            }
-                          >
-                            Decline
-                          </Button>
-                          <Button
-                            variant="primary"
-                            size="sm"
-                            onClick={() =>
-                              setOfferActionTarget({ offer, decision: 'accepted' })
-                            }
-                          >
-                            Accept Offer
-                          </Button>
-                        </div>
-                      )}
+                      {offer.status === 'pending' && (() => {
+                        const todayUtc = new Date().toISOString().slice(0, 10);
+                        const isExpiredDeadline = Boolean(
+                          offer.offerDeadline && todayUtc > offer.offerDeadline
+                        );
+                        return (
+                          <div className="flex flex-col items-end gap-1.5 shrink-0">
+                            <div className="flex items-center gap-2">
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                onClick={() =>
+                                  setOfferActionTarget({ offer, decision: 'declined' })
+                                }
+                              >
+                                Decline
+                              </Button>
+                              <Button
+                                variant="primary"
+                                size="sm"
+                                disabled={isExpiredDeadline}
+                                onClick={() =>
+                                  setOfferActionTarget({ offer, decision: 'accepted' })
+                                }
+                              >
+                                Accept Offer
+                              </Button>
+                            </div>
+                            {isExpiredDeadline && (
+                              <span className="text-[12px] text-danger">
+                                Response deadline passed
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })()}
                     </div>
                   </Card>
                 ))

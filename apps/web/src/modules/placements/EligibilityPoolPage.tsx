@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { CheckCircle2, Download, UserCheck, XCircle } from 'lucide-react';
+import { CheckCircle2, Download, RefreshCw, UserCheck, XCircle } from 'lucide-react';
 import { Badge } from '../../shared/components/Badge';
 import { Breadcrumb } from '../../shared/components/Breadcrumb';
 import { Button } from '../../shared/components/Button';
@@ -35,6 +35,10 @@ export function EligibilityPoolPage() {
   const [search, setSearch] = useState('');
   const [eligibilityFilter, setEligibilityFilter] = useState<'all' | 'eligible' | 'ineligible'>('all');
   const [deptFilter, setDeptFilter] = useState('all');
+  const [batchFilter, setBatchFilter] = useState('all');
+  const [sortBy, setSortBy] = useState<'roll' | 'cgpa' | 'name'>('roll');
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 10;
 
   const loadDrives = useCallback(async () => {
     setLoadingDrives(true);
@@ -90,20 +94,39 @@ export function EligibilityPoolPage() {
     [pool]
   );
 
+  const batches = useMemo(
+    () => Array.from(new Set(pool.map((p) => p.student.batch))).sort(),
+    [pool]
+  );
+
   const filteredPool = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return pool.filter(({ student, evaluation }) => {
+    const list = pool.filter(({ student, evaluation }) => {
       if (eligibilityFilter === 'eligible' && !evaluation.eligible) return false;
       if (eligibilityFilter === 'ineligible' && evaluation.eligible) return false;
       if (deptFilter !== 'all' && student.department !== deptFilter) return false;
+      if (batchFilter !== 'all' && student.batch !== batchFilter) return false;
       if (!q) return true;
       return (
         student.fullName.toLowerCase().includes(q) ||
         student.rollNumber.toLowerCase().includes(q) ||
-        student.department.toLowerCase().includes(q)
+        student.department.toLowerCase().includes(q) ||
+        student.batch.toLowerCase().includes(q)
       );
     });
-  }, [pool, search, eligibilityFilter, deptFilter]);
+    return [...list].sort((a, b) => {
+      if (sortBy === 'cgpa') return b.student.cgpa - a.student.cgpa;
+      if (sortBy === 'name') return a.student.fullName.localeCompare(b.student.fullName);
+      return a.student.rollNumber.localeCompare(b.student.rollNumber);
+    });
+  }, [pool, search, eligibilityFilter, deptFilter, batchFilter, sortBy]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredPool.length / PAGE_SIZE));
+  const pagedPool = useMemo(() => {
+    const safePage = Math.min(page, totalPages);
+    const start = (safePage - 1) * PAGE_SIZE;
+    return filteredPool.slice(start, start + PAGE_SIZE);
+  }, [filteredPool, page, totalPages]);
 
   const eligibleCount = useMemo(
     () => pool.filter((item) => item.evaluation.eligible).length,
@@ -137,14 +160,25 @@ export function EligibilityPoolPage() {
         title="Eligibility Pool"
         subtitle="Evaluate student eligibility against drive criteria using live academic enrollment and readiness records."
         actions={
-          <Button
-            variant="secondary"
-            leftIcon={<Download className="h-4 w-4" />}
-            onClick={handleExport}
-            disabled={filteredPool.length === 0}
-          >
-            Export CSV
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              leftIcon={<RefreshCw className="h-4 w-4" />}
+              onClick={() => selectedDriveId && void loadPool(selectedDriveId)}
+              disabled={!selectedDriveId || loadingPool}
+            >
+              Recalculate
+            </Button>
+            <Button
+              variant="secondary"
+              leftIcon={<Download className="h-4 w-4" />}
+              onClick={handleExport}
+              disabled={filteredPool.length === 0}
+            >
+              Export CSV
+            </Button>
+          </div>
         }
       />
 
@@ -152,11 +186,14 @@ export function EligibilityPoolPage() {
 
       <Card padding="md">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-          <div className="md:col-span-4">
+          <div className="md:col-span-3">
             <Select
               aria-label="Select drive"
               value={selectedDriveId}
-              onChange={(e) => setSelectedDriveId(e.target.value)}
+              onChange={(e) => {
+                setSelectedDriveId(e.target.value);
+                setPage(1);
+              }}
               disabled={loadingDrives || drives.length === 0}
               options={
                 drives.length === 0
@@ -168,21 +205,28 @@ export function EligibilityPoolPage() {
               }
             />
           </div>
-          <div className="md:col-span-4">
+          <div className="md:col-span-3">
             <SearchInput
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onClear={() => setSearch('')}
-              placeholder="Search student, roll no, or department..."
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              onClear={() => {
+                setSearch('');
+                setPage(1);
+              }}
+              placeholder="Search student, roll no, or dept..."
             />
           </div>
           <div className="md:col-span-2">
             <Select
               aria-label="Filter by eligibility"
               value={eligibilityFilter}
-              onChange={(e) =>
-                setEligibilityFilter(e.target.value as 'all' | 'eligible' | 'ineligible')
-              }
+              onChange={(e) => {
+                setEligibilityFilter(e.target.value as 'all' | 'eligible' | 'ineligible');
+                setPage(1);
+              }}
               options={[
                 { value: 'all', label: 'All Students' },
                 { value: 'eligible', label: 'Eligible Only' },
@@ -194,10 +238,40 @@ export function EligibilityPoolPage() {
             <Select
               aria-label="Filter by department"
               value={deptFilter}
-              onChange={(e) => setDeptFilter(e.target.value)}
+              onChange={(e) => {
+                setDeptFilter(e.target.value);
+                setPage(1);
+              }}
               options={[
                 { value: 'all', label: 'All Depts' },
                 ...departments.map((d) => ({ value: d, label: d })),
+              ]}
+            />
+          </div>
+          <div className="md:col-span-2 flex gap-2">
+            <Select
+              aria-label="Filter by batch"
+              value={batchFilter}
+              onChange={(e) => {
+                setBatchFilter(e.target.value);
+                setPage(1);
+              }}
+              options={[
+                { value: 'all', label: 'All Batches' },
+                ...batches.map((b) => ({ value: b, label: b })),
+              ]}
+            />
+            <Select
+              aria-label="Sort eligibility pool"
+              value={sortBy}
+              onChange={(e) => {
+                setSortBy(e.target.value as 'roll' | 'cgpa' | 'name');
+                setPage(1);
+              }}
+              options={[
+                { value: 'roll', label: 'Roll No' },
+                { value: 'cgpa', label: 'Highest CGPA' },
+                { value: 'name', label: 'Name' },
               ]}
             />
           </div>
@@ -243,7 +317,7 @@ export function EligibilityPoolPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-divider">
-                {filteredPool.map(({ student, evaluation }) => (
+                {pagedPool.map(({ student, evaluation }) => (
                   <tr key={student.userId} className="hover:bg-ivory transition-colors">
                     <td className="py-3 px-4">
                       <p className="text-[13px] font-semibold text-text">{student.fullName}</p>
@@ -276,6 +350,31 @@ export function EligibilityPoolPage() {
               </tbody>
             </table>
           </div>
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between px-4 py-3 border-t border-border text-[13px] text-text-2">
+              <span className="num">
+                Page {Math.min(page, totalPages)} of {totalPages} ({filteredPool.length} students)
+              </span>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                >
+                  Previous
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={page >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          )}
         </Card>
       )}
     </div>

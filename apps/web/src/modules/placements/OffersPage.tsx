@@ -32,6 +32,7 @@ export function OffersPage() {
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [sortBy, setSortBy] = useState<'issued' | 'ctc' | 'deadline'>('issued');
   const [page, setPage] = useState(1);
 
   const [modalOpen, setModalOpen] = useState(false);
@@ -77,7 +78,7 @@ export function OffersPage() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return offers.filter((o) => {
+    const list = offers.filter((o) => {
       if (statusFilter !== 'all' && o.status !== statusFilter) return false;
       if (!q) return true;
       return (
@@ -88,7 +89,14 @@ export function OffersPage() {
         (o.offerReference ?? '').toLowerCase().includes(q)
       );
     });
-  }, [offers, search, statusFilter]);
+    return [...list].sort((a, b) => {
+      if (sortBy === 'ctc') return b.packageCtcLpa - a.packageCtcLpa;
+      if (sortBy === 'deadline') {
+        return (a.offerDeadline ?? '9999-12-31').localeCompare(b.offerDeadline ?? '9999-12-31');
+      }
+      return b.issuedAt.localeCompare(a.issuedAt);
+    });
+  }, [offers, search, statusFilter, sortBy]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const paged = useMemo(() => {
@@ -243,6 +251,20 @@ export function OffersPage() {
             ]}
             className="w-full md:w-44"
           />
+          <Select
+            aria-label="Sort offers"
+            value={sortBy}
+            onChange={(e) => {
+              setSortBy(e.target.value as 'issued' | 'ctc' | 'deadline');
+              setPage(1);
+            }}
+            options={[
+              { value: 'issued', label: 'Newest Issued' },
+              { value: 'ctc', label: 'Highest CTC' },
+              { value: 'deadline', label: 'Response Deadline' },
+            ]}
+            className="w-full md:w-44"
+          />
         </div>
       </Card>
 
@@ -295,6 +317,7 @@ export function OffersPage() {
                       Issued {formatDate(offer.issuedAt)}
                       {offer.offerDeadline ? ` · Due ${formatDate(offer.offerDeadline)}` : ''}
                       {offer.joiningDate ? ` · Joining ${formatDate(offer.joiningDate)}` : ''}
+                      {offer.respondedAt ? ` · Responded ${formatDate(offer.respondedAt)}` : ''}
                     </td>
                     <td className="py-3 px-4">
                       <Badge variant={statusBadgeVariant(offer.status)}>
