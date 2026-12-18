@@ -37,12 +37,9 @@ describe('Role navigation table', () => {
   it('returns only student items', () => {
     expect(getNavForRole('student').map((i) => i.label)).toEqual([
       'Home',
-      'Attendance',
-      'Events',
-      'Clubs',
       'Placements',
-      'Profile',
     ]);
+    expect(getNavForRole('student').every((i) => i.implemented === true)).toBe(true);
   });
 
   it('returns only placement_officer items', () => {
