@@ -1,0 +1,464 @@
+openapi: 3.1.0
+info:
+  title: CampusOps Placements Module API
+  version: 1.0.0
+  description: >
+    Tenant-isolated REST API for the CampusOps Placements module.
+    Derives tenant_id and user_role strictly from verified Supabase JWT claims
+    and forwards the caller's access token so PostgreSQL Row-Level Security remains active.
+servers:
+  - url: http://localhost:3001
+    description: Local API server
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    ApiError:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, details, requestId]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details: { type: object }
+            requestId: { type: string }
+    Company:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        industry: { type: string }
+        description: { type: [string, "null"] }
+        location: { type: string }
+        website: { type: [string, "null"] }
+        tier: { type: string, enum: [dream, super_dream, core, standard] }
+        packageRangeLpa: { type: [string, "null"] }
+        contactName: { type: string }
+        contactEmail: { type: string }
+        contactPhone: { type: [string, "null"] }
+        status: { type: string, enum: [active, inactive, archived, blacklisted] }
+        notes: { type: [string, "null"] }
+        driveCount: { type: integer }
+        openDriveCount: { type: integer }
+        selectedCount: { type: integer }
+    EligibilityRule:
+      type: object
+      properties:
+        minCgpa: { type: number }
+        maxActiveBacklogs: { type: integer }
+        allowedDepartments: { type: array, items: { type: string } }
+        allowedPrograms: { type: array, items: { type: string } }
+        allowedBatches: { type: array, items: { type: string } }
+        allowedGraduationYears: { type: array, items: { type: integer } }
+        allowAlreadyPlaced: { type: boolean }
+        additionalRequirements: { type: [string, "null"] }
+    Drive:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        companyId: { type: string, format: uuid }
+        companyName: { type: [string, "null"] }
+        title: { type: string }
+        roleTitle: { type: string }
+        employmentType: { type: string, enum: [full_time, internship, internship_ppo] }
+        workMode: { type: string, enum: [on_site, hybrid, remote] }
+        jobDescription: { type: string }
+        workLocation: { type: string }
+        ctcLpa: { type: number }
+        stipendMonthly: { type: [number, "null"] }
+        openingsCount: { type: integer }
+        applicationOpenAt: { type: string, format: date-time }
+        applicationDeadline: { type: string, format: date-time }
+        driveDate: { type: [string, "null"], format: date-time }
+        status: { type: string, enum: [draft, open, closed, completed, cancelled] }
+        eligibility: { $ref: "#/components/schemas/EligibilityRule" }
+    PaginationMeta:
+      type: object
+      properties:
+        page: { type: integer }
+        pageSize: { type: integer }
+        total: { type: integer }
+    BatchReport:
+      type: object
+      properties:
+        batch: { type: string }
+        totalStudents: { type: integer }
+        eligibleStudents: { type: integer }
+        applicantsCount: { type: integer }
+        placedStudents: { type: integer }
+        placementPercentage: { type: number }
+        avgPackageLpa: { type: number }
+        highestPackageLpa: { type: number }
+    PackageBucket:
+      type: object
+      properties:
+        label: { type: string }
+        count: { type: integer }
+  parameters:
+    PageParam:
+      in: query
+      name: page
+      schema: { type: integer, minimum: 1 }
+    PageSizeParam:
+      in: query
+      name: pageSize
+      schema: { type: integer, minimum: 1, maximum: 500 }
+    SearchParam:
+      in: query
+      name: search
+      schema: { type: string }
+    SortOrderParam:
+      in: query
+      name: sortOrder
+      schema: { type: string, enum: [asc, desc] }
+paths:
+  /api/placements/catalog:
+    get:
+      summary: Academic catalog resolved from Institutional Ops or placement profiles
+      responses:
+        "200": { description: Catalog returned }
+  /api/placements/overview:
+    get:
+      summary: Placement Officer, Institution Admin, and HOD placement overview metrics
+      parameters:
+        - in: query
+          name: department
+          schema: { type: string }
+        - in: query
+          name: from
+          schema: { type: string, format: date }
+        - in: query
+          name: to
+          schema: { type: string, format: date }
+      responses:
+        "200": { description: Metrics, upcoming interviews, recent activity, and reports }
+        "403": { description: Forbidden for student/faculty/platform_admin }
+  /api/placements/reports:
+    get:
+      summary: Filtered placement analytics and reports (company, department, batch, drive, and package distribution)
+      parameters:
+        - in: query
+          name: department
+          schema: { type: string }
+        - in: query
+          name: from
+          schema: { type: string, format: date }
+        - in: query
+          name: to
+          schema: { type: string, format: date }
+      responses:
+        "200": { description: Filtered analytics payload including batchReports and packageDistribution }
+        "400": { description: Validation error }
+        "403": { description: Forbidden }
+  /api/placements/companies:
+    get:
+      summary: List partner companies in caller's institution
+      parameters:
+        - $ref: "#/components/parameters/PageParam"
+        - $ref: "#/components/parameters/PageSizeParam"
+        - $ref: "#/components/parameters/SearchParam"
+        - $ref: "#/components/parameters/SortOrderParam"
+        - in: query
+          name: status
+          schema: { type: string, enum: [active, inactive, archived, blacklisted] }
+        - in: query
+          name: tier
+          schema: { type: string, enum: [dream, super_dream, core, standard] }
+        - in: query
+          name: sortBy
+          schema: { type: string, enum: [createdAt, name, driveCount] }
+      responses:
+        "200": { description: Paginated company list }
+    post:
+      summary: Register a new partner company (placement_officer, institution_admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Company" }
+      responses:
+        "201": { description: Created company }
+        "400": { description: Validation error }
+        "409": { description: Duplicate company name in institution }
+  /api/placements/companies/{id}:
+    get:
+      summary: Get company detail and associated drives
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Company detail }
+    patch:
+      summary: Update company details or archive status
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Updated company }
+  /api/placements/drives:
+    get:
+      summary: List placement drives (students see open/closed/completed with eligibility evaluation)
+      parameters:
+        - $ref: "#/components/parameters/PageParam"
+        - $ref: "#/components/parameters/PageSizeParam"
+        - $ref: "#/components/parameters/SearchParam"
+        - $ref: "#/components/parameters/SortOrderParam"
+        - in: query
+          name: status
+          schema: { type: string, enum: [draft, open, closed, completed, cancelled] }
+        - in: query
+          name: employmentType
+          schema: { type: string, enum: [full_time, internship, internship_ppo] }
+        - in: query
+          name: workMode
+          schema: { type: string, enum: [on_site, hybrid, remote] }
+        - in: query
+          name: companyId
+          schema: { type: string, format: uuid }
+        - in: query
+          name: department
+          schema: { type: string }
+        - in: query
+          name: eligibleOnly
+          schema: { type: string, enum: ["true", "false"] }
+        - in: query
+          name: sortBy
+          schema: { type: string, enum: [createdAt, deadline, ctc, applicants] }
+      responses:
+        "200": { description: Paginated drive list }
+    post:
+      summary: Create placement drive with eligibility rules
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Drive" }
+      responses:
+        "201": { description: Created drive }
+        "400": { description: Validation error }
+  /api/placements/drives/{id}:
+    patch:
+      summary: Update placement drive and eligibility rules
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Updated drive }
+  /api/placements/drives/{id}/eligibility-pool:
+    get:
+      summary: Evaluate all students in tenant against drive eligibility criteria
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: "#/components/parameters/PageParam"
+        - $ref: "#/components/parameters/PageSizeParam"
+        - $ref: "#/components/parameters/SearchParam"
+        - $ref: "#/components/parameters/SortOrderParam"
+        - in: query
+          name: eligible
+          schema: { type: string, enum: ["true", "false"] }
+        - in: query
+          name: department
+          schema: { type: string }
+        - in: query
+          name: batch
+          schema: { type: string }
+        - in: query
+          name: sortBy
+          schema: { type: string, enum: [rollNumber, name, cgpa] }
+      responses:
+        "200": { description: Eligibility pool list }
+        "400": { description: Invalid drive id or query }
+        "404": { description: Drive not found }
+  /api/placements/student-profiles:
+    get:
+      summary: List resolved student placement profiles (students see only own)
+      responses:
+        "200": { description: Student placement profile list }
+  /api/placements/student-directory:
+    get:
+      summary: List student members from public.people with enrollment status
+      responses:
+        "200": { description: Student directory }
+  /api/placements/student-profiles/me:
+    patch:
+      summary: Student updates permitted self-service fields (resumeUrl, skills, links, phone)
+      responses:
+        "200": { description: Updated student placement profile }
+  /api/placements/student-profiles/{userId}:
+    put:
+      summary: Officer configures student placement readiness profile
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Saved student placement profile }
+  /api/placements/applications:
+    get:
+      summary: List placement applications with interviews, offers, and stage history
+      parameters:
+        - $ref: "#/components/parameters/PageParam"
+        - $ref: "#/components/parameters/PageSizeParam"
+        - $ref: "#/components/parameters/SearchParam"
+        - $ref: "#/components/parameters/SortOrderParam"
+        - in: query
+          name: companyId
+          schema: { type: string, format: uuid }
+        - in: query
+          name: driveId
+          schema: { type: string, format: uuid }
+        - in: query
+          name: department
+          schema: { type: string }
+        - in: query
+          name: batch
+          schema: { type: string }
+        - in: query
+          name: stage
+          schema: { type: string, enum: [applied, under_review, shortlisted, assessment, interview, selected, rejected, withdrawn] }
+        - in: query
+          name: sortBy
+          schema: { type: string, enum: [appliedAt, cgpa, studentName] }
+      responses:
+        "200": { description: Application list }
+  /api/placements/drives/{id}/apply:
+    post:
+      summary: Student applies to an open, eligible placement drive
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "201": { description: Application submitted }
+        "409": { description: Duplicate active application }
+        "422": { description: Drive closed or student ineligible }
+  /api/placements/applications/{id}/withdraw:
+    post:
+      summary: Student withdraws own application in early stage
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Application withdrawn }
+  /api/placements/applications/{id}/stage:
+    patch:
+      summary: Officer updates application stage and notes/rejection reason
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Updated application }
+  /api/placements/interviews:
+    get:
+      summary: List interviews scoped by role and tenant
+      parameters:
+        - $ref: "#/components/parameters/PageParam"
+        - $ref: "#/components/parameters/PageSizeParam"
+        - $ref: "#/components/parameters/SearchParam"
+        - $ref: "#/components/parameters/SortOrderParam"
+        - in: query
+          name: mode
+          schema: { type: string, enum: [online, in_person, phone] }
+        - in: query
+          name: result
+          schema: { type: string, enum: [scheduled, passed, failed, no_show, rescheduled] }
+        - in: query
+          name: statusGroup
+          schema: { type: string, enum: [upcoming, completed, all] }
+        - in: query
+          name: sortBy
+          schema: { type: string, enum: [scheduledAt, roundNumber] }
+      responses:
+        "200": { description: Interview list }
+  /api/placements/applications/{id}/interviews:
+    post:
+      summary: Officer schedules interview round for an application
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "201": { description: Interview scheduled }
+  /api/placements/interviews/{id}:
+    patch:
+      summary: Officer updates interview details, result, score, or feedback
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Interview updated }
+  /api/placements/offers:
+    get:
+      summary: List offers scoped by role and tenant
+      parameters:
+        - $ref: "#/components/parameters/PageParam"
+        - $ref: "#/components/parameters/PageSizeParam"
+        - $ref: "#/components/parameters/SearchParam"
+        - $ref: "#/components/parameters/SortOrderParam"
+        - in: query
+          name: status
+          schema: { type: string, enum: [pending, accepted, declined, expired, revoked] }
+        - in: query
+          name: companyId
+          schema: { type: string, format: uuid }
+        - in: query
+          name: sortBy
+          schema: { type: string, enum: [issuedAt, packageCtcLpa, offerDeadline] }
+      responses:
+        "200": { description: Offer list }
+  /api/placements/applications/{id}/offer:
+    post:
+      summary: Officer issues an offer for an application
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "201": { description: Offer issued }
+  /api/placements/offers/{id}:
+    patch:
+      summary: Officer edits offer compensation, dates, or notes
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Offer updated }
+  /api/placements/offers/{id}/status:
+    patch:
+      summary: Student accepts/declines pending offer or officer marks expired/revoked
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Offer status updated }

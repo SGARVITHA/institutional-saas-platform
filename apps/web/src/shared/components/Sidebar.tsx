@@ -1,10 +1,12 @@
 import {
+  Award,
   BarChart3,
   BookOpen,
   Briefcase,
   Building2,
   Calendar,
   CalendarCheck,
+  CalendarClock,
   CheckSquare,
   ChevronLeft,
   ChevronRight,
@@ -17,6 +19,7 @@ import {
   Settings,
   Sparkles,
   User,
+  UserCheck,
   Users,
   X,
 } from 'lucide-react';
@@ -74,6 +77,12 @@ function NavIcon({ icon, className }: { icon: NavIconName; className?: string })
       return <Layers className={className} aria-hidden="true" />;
     case 'profile':
       return <User className={className} aria-hidden="true" />;
+    case 'eligibility':
+      return <UserCheck className={className} aria-hidden="true" />;
+    case 'interviews':
+      return <CalendarClock className={className} aria-hidden="true" />;
+    case 'offers':
+      return <Award className={className} aria-hidden="true" />;
   }
 }
 
@@ -93,6 +102,7 @@ export function Sidebar({
   const [signOutError, setSignOutError] = useState<string | null>(null);
   const isDesignPage = location.pathname === '/design';
   const homePath = ROLE_HOME_PATH[roleMeta.id];
+  const isStudent = roleMeta.id === 'student';
 
   const handleLogout = async () => {
     if (signingOut) return;
@@ -157,7 +167,11 @@ export function Sidebar({
 
         <nav aria-label="Primary navigation" className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
           {navItems.map((item) => {
-            const isActive = location.pathname === item.href;
+            const isActive =
+              location.pathname === item.href ||
+              (item.href === '/student/placements' &&
+                location.pathname.startsWith('/student/placements')) ||
+              (item.id === 'admin-placements' && location.pathname.startsWith('/placements'));
 
             if (!item.implemented) {
               return (
@@ -206,25 +220,27 @@ export function Sidebar({
             );
           })}
 
-          <div className="pt-3 mt-3 border-t border-ink-800">
-            <Link
-              to="/design"
-              onClick={onCloseMobile}
-              aria-current={isDesignPage ? 'page' : undefined}
-              title={isCompact ? 'Design System' : undefined}
-              className={cn(
-                'flex items-center gap-3 px-3 py-2.5 rounded-(--radius-control) text-[14px] font-medium',
-                'transition-colors duration-150 ease-out',
-                isCompact && 'justify-center px-2',
-                isDesignPage
-                  ? 'bg-terracotta-600 text-nav-text'
-                  : 'text-nav-muted hover:text-nav-text hover:bg-ink-800'
-              )}
-            >
-              <Palette className="h-4 w-4 shrink-0" aria-hidden="true" />
-              {!isCompact && <span className="truncate">Design System</span>}
-            </Link>
-          </div>
+          {!isStudent && (
+            <div className="pt-3 mt-3 border-t border-ink-800">
+              <Link
+                to="/design"
+                onClick={onCloseMobile}
+                aria-current={isDesignPage ? 'page' : undefined}
+                title={isCompact ? 'Design System' : undefined}
+                className={cn(
+                  'flex items-center gap-3 px-3 py-2.5 rounded-(--radius-control) text-[14px] font-medium',
+                  'transition-colors duration-150 ease-out',
+                  isCompact && 'justify-center px-2',
+                  isDesignPage
+                    ? 'bg-terracotta-600 text-nav-text'
+                    : 'text-nav-muted hover:text-nav-text hover:bg-ink-800'
+                )}
+              >
+                <Palette className="h-4 w-4 shrink-0" aria-hidden="true" />
+                {!isCompact && <span className="truncate">Design System</span>}
+              </Link>
+            </div>
+          )}
         </nav>
 
         <div className="p-3 border-t border-ink-800 space-y-2 shrink-0">
@@ -234,31 +250,33 @@ export function Sidebar({
             </p>
           )}
 
-          <Link
-            to="/profile"
-            onClick={onCloseMobile}
-            title={isCompact ? `${profile.fullName} (${profile.roleLabel})` : undefined}
-            className={cn(
-              'flex items-center gap-3 p-1.5 -mx-1.5 rounded-(--radius-control) hover:bg-ink-800 transition-colors',
-              isCompact && 'justify-center mx-0'
-            )}
-          >
-            <Avatar
-              src={profile.avatarUrl}
-              initials={profile.initials}
-              name={profile.fullName}
-              size="sm"
-              tone="terracotta"
-            />
-            {!isCompact && (
-              <div className="min-w-0">
-                <p className="text-[13px] font-medium text-nav-text truncate">{profile.fullName}</p>
-                <p className="text-[11px] text-nav-muted truncate">
-                  {profile.email || profile.roleLabel}
-                </p>
-              </div>
-            )}
-          </Link>
+          {!isStudent && (
+            <Link
+              to="/profile"
+              onClick={onCloseMobile}
+              title={isCompact ? `${profile.fullName} (${profile.roleLabel})` : undefined}
+              className={cn(
+                'flex items-center gap-3 p-1.5 -mx-1.5 rounded-(--radius-control) hover:bg-ink-800 transition-colors',
+                isCompact && 'justify-center mx-0'
+              )}
+            >
+              <Avatar
+                src={profile.avatarUrl}
+                initials={profile.initials}
+                name={profile.fullName}
+                size="sm"
+                tone="terracotta"
+              />
+              {!isCompact && (
+                <div className="min-w-0">
+                  <p className="text-[13px] font-medium text-nav-text truncate">{profile.fullName}</p>
+                  <p className="text-[11px] text-nav-muted truncate">
+                    {profile.email || profile.roleLabel}
+                  </p>
+                </div>
+              )}
+            </Link>
+          )}
 
           <button
             type="button"

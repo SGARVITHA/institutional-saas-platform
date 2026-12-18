@@ -6,6 +6,7 @@ describe('Role navigation table', () => {
     expect(getNavForRole('institution_admin').map((i) => i.label)).toEqual([
       'Home',
       'People',
+      'Placements',
       'Academic Structure',
       'Modules',
       'Analytics',
@@ -36,21 +37,21 @@ describe('Role navigation table', () => {
   it('returns only student items', () => {
     expect(getNavForRole('student').map((i) => i.label)).toEqual([
       'Home',
-      'Attendance',
-      'Events',
-      'Clubs',
       'Placements',
-      'Profile',
     ]);
+    expect(getNavForRole('student').every((i) => i.implemented === true)).toBe(true);
   });
 
   it('returns only placement_officer items', () => {
     expect(getNavForRole('placement_officer').map((i) => i.label)).toEqual([
-      'Home',
-      'Drives',
+      'Placement Overview',
       'Companies',
+      'Placement Drives',
+      'Eligibility Pool',
       'Applications',
-      'Analytics',
+      'Interviews',
+      'Offers',
+      'Analytics & Reports',
     ]);
   });
 });

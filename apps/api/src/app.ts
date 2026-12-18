@@ -9,6 +9,7 @@ import { getAdminClient } from './modules/admin/adminClient.js';
 import { createAdminRouter } from './modules/admin/admin.routes.js';
 import { ConsoleEmailProvider } from './modules/people/emailProvider.js';
 import { createPeopleRouter } from './modules/people/people.routes.js';
+import { createPlacementsRouter } from './modules/placements/placements.routes.js';
 import { createPublicRouter } from './modules/public/public.routes.js';
 import { SupabaseRateLimiter } from './modules/public/rateLimiter.js';
 
@@ -76,6 +77,7 @@ export function createApp(env: ApiEnv) {
   app.use('/api/public', createPublicRouter(new SupabaseRateLimiter(getAdminClient)));
   app.use('/api/admin', requireAuth, createAdminRouter(env.WEB_URL));
   app.use('/api/people', requireAuth, createPeopleRouter(new ConsoleEmailProvider()));
+  app.use('/api/placements', requireAuth, createPlacementsRouter());
 
   app.use((_req, _res, next) => {
     next(new ApiError(404, 'NOT_FOUND', 'Endpoint not found.'));
