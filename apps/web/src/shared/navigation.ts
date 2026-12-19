@@ -19,7 +19,10 @@ export type NavIconName =
   | 'profile'
   | 'drives'
   | 'companies'
-  | 'applications';
+  | 'applications'
+  | 'eligibility'
+  | 'interviews'
+  | 'offers';
 
 export interface RoleNavItem {
   id: string;
@@ -61,6 +64,14 @@ export const NAV_ITEMS: RoleNavItem[] = [
     label: 'People',
     href: '/admin/people',
     icon: 'people',
+    roles: ['institution_admin'],
+    implemented: true,
+  },
+  {
+    id: 'admin-placements',
+    label: 'Placements',
+    href: '/placements',
+    icon: 'placements',
     roles: ['institution_admin'],
     implemented: true,
   },
@@ -199,6 +210,7 @@ export const NAV_ITEMS: RoleNavItem[] = [
     href: '/student/placements',
     icon: 'placements',
     roles: ['student'],
+    implemented: true,
   },
   {
     id: 'student-profile',
@@ -206,21 +218,15 @@ export const NAV_ITEMS: RoleNavItem[] = [
     href: '/profile',
     icon: 'profile',
     roles: ['student'],
+    implemented: true,
   },
   {
     id: 'placement-home',
-    label: 'Home',
+    label: 'Placement Overview',
     href: '/placements',
     icon: 'home',
     roles: ['placement_officer'],
     implemented: true,
-  },
-  {
-    id: 'placement-drives',
-    label: 'Drives',
-    href: '/placements/drives',
-    icon: 'drives',
-    roles: ['placement_officer'],
   },
   {
     id: 'placement-companies',
@@ -228,6 +234,23 @@ export const NAV_ITEMS: RoleNavItem[] = [
     href: '/placements/companies',
     icon: 'companies',
     roles: ['placement_officer'],
+    implemented: true,
+  },
+  {
+    id: 'placement-drives',
+    label: 'Placement Drives',
+    href: '/placements/drives',
+    icon: 'drives',
+    roles: ['placement_officer'],
+    implemented: true,
+  },
+  {
+    id: 'placement-eligibility',
+    label: 'Eligibility Pool',
+    href: '/placements/eligibility',
+    icon: 'eligibility',
+    roles: ['placement_officer'],
+    implemented: true,
   },
   {
     id: 'placement-applications',
@@ -235,13 +258,31 @@ export const NAV_ITEMS: RoleNavItem[] = [
     href: '/placements/applications',
     icon: 'applications',
     roles: ['placement_officer'],
+    implemented: true,
+  },
+  {
+    id: 'placement-interviews',
+    label: 'Interviews',
+    href: '/placements/interviews',
+    icon: 'interviews',
+    roles: ['placement_officer'],
+    implemented: true,
+  },
+  {
+    id: 'placement-offers',
+    label: 'Offers',
+    href: '/placements/offers',
+    icon: 'offers',
+    roles: ['placement_officer'],
+    implemented: true,
   },
   {
     id: 'placement-analytics',
-    label: 'Analytics',
+    label: 'Analytics & Reports',
     href: '/placements/analytics',
     icon: 'analytics',
     roles: ['placement_officer'],
+    implemented: true,
   },
 ];
 
