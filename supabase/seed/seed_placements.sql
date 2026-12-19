@@ -1,6 +1,9 @@
 -- Synthetic Demo Seed for Placements Module (RMKEC Demo)
--- SYNTHETIC DATA ONLY. Never run against production or pilot databases without review.
--- Safe to run more than once after 20261209000000_placements_module.sql.
+-- SYNTHETIC DATA ONLY. Never run against production or pilot databases.
+-- Safe to run more than once after applying all three Placements migrations in order:
+--   1. 20261209000000_placements_module.sql
+--   2. 20261209000100_placements_hardening.sql
+--   3. 20261209000200_placements_security_fixes.sql
 
 do $$
 declare
