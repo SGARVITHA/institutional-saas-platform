@@ -1,15 +1,41 @@
 import type { NextFunction, Request, Response } from 'express';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTenant, listAccessRequests, updateTenantStatus } from '../modules/admin/admin.service.js';
-import { getAdminClient } from '../modules/admin/adminClient.js';
 import { requirePlatformAdmin } from '../modules/admin/requirePlatformAdmin.js';
 import { accessRequestSchema } from '../modules/public/public.schemas.js';
 
-vi.mock('../modules/admin/adminClient.js', () => ({
-  getAdminClient: vi.fn(),
+const mockFrom = vi.fn();
+
+// Mock the bare package specifier (matching auth.test.ts) so Windows c:\ vs C:\
+// module-cache case splits cannot bypass the mock when requirePlatformAdmin loads adminClient.
+vi.mock('@supabase/supabase-js', () => ({
+  createClient: vi.fn(() => ({
+    from: mockFrom,
+  })),
 }));
 
 describe('Platform Admin & Public Access Request', () => {
+  const prevUrl = process.env.SUPABASE_URL;
+  const prevServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+  beforeEach(() => {
+    mockFrom.mockReset();
+    process.env.SUPABASE_URL = 'https://example.supabase.co';
+    process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-service-role-key';
+  });
+
+  afterEach(() => {
+    if (prevUrl === undefined) {
+      delete process.env.SUPABASE_URL;
+    } else {
+      process.env.SUPABASE_URL = prevUrl;
+    }
+    if (prevServiceRoleKey === undefined) {
+      delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    } else {
+      process.env.SUPABASE_SERVICE_ROLE_KEY = prevServiceRoleKey;
+    }
+  });
   it('rejects non-platform_admin in requirePlatformAdmin', async () => {
     const req = {
       ctx: { userId: 'u1', tenantId: 't1', role: 'institution_admin' },
@@ -24,15 +50,13 @@ describe('Platform Admin & Public Access Request', () => {
   });
 
   it('rejects platform_admin JWT when user has no platform_admins record', async () => {
-    vi.mocked(getAdminClient).mockReturnValue({
-      from: () => ({
-        select: () => ({
-          eq: () => ({
-            maybeSingle: async () => ({ data: null, error: null }),
-          }),
+    mockFrom.mockReturnValue({
+      select: () => ({
+        eq: () => ({
+          maybeSingle: async () => ({ data: null, error: null }),
         }),
       }),
-    } as unknown as ReturnType<typeof getAdminClient>);
+    });
 
     const req = {
       ctx: { userId: 'u-no-record', tenantId: '', role: 'platform_admin' },
@@ -47,15 +71,13 @@ describe('Platform Admin & Public Access Request', () => {
   });
 
   it('authorizes platform_admin JWT when user has a platform_admins record', async () => {
-    vi.mocked(getAdminClient).mockReturnValue({
-      from: () => ({
-        select: () => ({
-          eq: () => ({
-            maybeSingle: async () => ({ data: { user_id: 'plat-1' }, error: null }),
-          }),
+    mockFrom.mockReturnValue({
+      select: () => ({
+        eq: () => ({
+          maybeSingle: async () => ({ data: { user_id: 'plat-1' }, error: null }),
         }),
       }),
-    } as unknown as ReturnType<typeof getAdminClient>);
+    });
 
     const req = {
       ctx: { userId: 'plat-1', tenantId: '', role: 'platform_admin' },

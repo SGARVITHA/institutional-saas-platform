@@ -1,10 +1,12 @@
 import {
+  Award,
   BarChart3,
   BookOpen,
   Briefcase,
   Building2,
   Calendar,
   CalendarCheck,
+  CalendarClock,
   CheckSquare,
   ChevronLeft,
   ChevronRight,
@@ -17,6 +19,7 @@ import {
   Settings,
   Sparkles,
   User,
+  UserCheck,
   Users,
   X,
 } from 'lucide-react';
@@ -74,6 +77,12 @@ function NavIcon({ icon, className }: { icon: NavIconName; className?: string })
       return <Layers className={className} aria-hidden="true" />;
     case 'profile':
       return <User className={className} aria-hidden="true" />;
+    case 'eligibility':
+      return <UserCheck className={className} aria-hidden="true" />;
+    case 'interviews':
+      return <CalendarClock className={className} aria-hidden="true" />;
+    case 'offers':
+      return <Award className={className} aria-hidden="true" />;
   }
 }
 
@@ -157,7 +166,11 @@ export function Sidebar({
 
         <nav aria-label="Primary navigation" className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
           {navItems.map((item) => {
-            const isActive = location.pathname === item.href;
+            const isActive =
+              location.pathname === item.href ||
+              (item.href === '/student/placements' &&
+                location.pathname.startsWith('/student/placements')) ||
+              (item.id === 'admin-placements' && location.pathname.startsWith('/placements'));
 
             if (!item.implemented) {
               return (

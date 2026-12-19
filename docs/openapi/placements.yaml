@@ -1,0 +1,1071 @@
+openapi: 3.1.0
+info:
+  title: CampusOps Placements Module API
+  version: 1.1.0
+  description: >
+    Tenant-isolated REST API for the CampusOps Placements module.
+    Derives tenant_id and user_role strictly from verified Supabase JWT claims
+    and forwards the caller's access token so PostgreSQL Row-Level Security remains active.
+    Never uses the Supabase service-role key and never accepts tenant_id or role from
+    request URLs, query parameters, or bodies.
+
+    No hard-delete endpoints exist in this module; records are retired via status transitions
+    to preserve application, interview, and offer history.
+
+    Role-based redaction is enforced both in PostgreSQL (via restricted security_barrier views
+    and SECURITY DEFINER RPCs) and in API routing:
+    - placement_officer / institution_admin: full tenant-scoped management.
+    - hod: read-only access strictly scoped to assigned departments.
+    - faculty: read-only catalog access to drives, eligibility rules, and non-PII company fields.
+    - student: self-service portal; recruiter PII, internal notes, rejection reasons, interview
+      results/scores/feedback/interviewer names, and history notes/actors are redacted or omitted.
+    - platform_admin (without tenant membership) / anon: no access.
+servers:
+  - url: http://localhost:3001
+    description: Local API server
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    ApiError:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, details, requestId]
+          properties:
+            code:
+              type: string
+              examples:
+                - VALIDATION_ERROR
+                - UNAUTHORIZED
+                - FORBIDDEN
+                - NOT_FOUND
+                - PROFILE_NOT_FOUND
+                - PROFILE_REQUIRED
+                - DUPLICATE_COMPANY
+                - DUPLICATE_APPLICATION
+                - DUPLICATE_ACTIVE_OFFER
+                - DRIVE_CLOSED
+                - NOT_ELIGIBLE
+                - WITHDRAW_NOT_ALLOWED
+                - ALREADY_WITHDRAWN
+                - INVALID_STAGE
+                - OFFER_EXPIRED
+                - ALREADY_PLACED
+                - INVALID_OFFER_TRANSITION
+            message: { type: string }
+            details: { type: object }
+            requestId: { type: string }
+    PaginationMeta:
+      type: object
+      required: [page, pageSize, total]
+      properties:
+        page: { type: integer, minimum: 1 }
+        pageSize: { type: integer, minimum: 0, maximum: 500 }
+        total: { type: integer, minimum: 0 }
+    CompanyTier:
+      type: string
+      enum: [dream, super_dream, core, standard]
+    CompanyStatus:
+      type: string
+      enum: [active, inactive, archived, blacklisted]
+    CompanyPublic:
+      type: object
+      description: Non-PII company fields returned to students and faculty.
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        industry: { type: string }
+        description: { type: [string, "null"] }
+        location: { type: string }
+        website: { type: [string, "null"], format: uri }
+        tier: { $ref: "#/components/schemas/CompanyTier" }
+        packageRangeLpa: { type: [string, "null"] }
+        status: { $ref: "#/components/schemas/CompanyStatus" }
+        driveCount: { type: integer }
+        openDriveCount: { type: integer }
+        selectedCount: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    CompanyStaff:
+      allOf:
+        - $ref: "#/components/schemas/CompanyPublic"
+        - type: object
+          description: Extended recruiter contact fields visible only to placement_officer, institution_admin, and assigned HODs.
+          properties:
+            contactName: { type: string }
+            contactEmail: { type: string, format: email }
+            contactPhone: { type: [string, "null"] }
+            notes: { type: [string, "null"] }
+    CreateCompanyRequest:
+      type: object
+      required: [name, industry, location, contactName, contactEmail]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 160 }
+        industry: { type: string, minLength: 1, maxLength: 120 }
+        description: { type: string, maxLength: 1500 }
+        location: { type: string, minLength: 1, maxLength: 120 }
+        website: { type: string, format: uri }
+        tier: { $ref: "#/components/schemas/CompanyTier", default: standard }
+        packageRangeLpa: { type: string, maxLength: 80 }
+        contactName: { type: string, minLength: 1, maxLength: 120 }
+        contactEmail: { type: string, format: email }
+        contactPhone: { type: string, maxLength: 40 }
+        status: { $ref: "#/components/schemas/CompanyStatus", default: active }
+        notes: { type: string, maxLength: 1000 }
+    UpdateCompanyRequest:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 160 }
+        industry: { type: string, minLength: 1, maxLength: 120 }
+        description: { type: string, maxLength: 1500 }
+        location: { type: string, minLength: 1, maxLength: 120 }
+        website: { type: string, format: uri }
+        tier: { $ref: "#/components/schemas/CompanyTier" }
+        packageRangeLpa: { type: string, maxLength: 80 }
+        contactName: { type: string, minLength: 1, maxLength: 120 }
+        contactEmail: { type: string, format: email }
+        contactPhone: { type: string, maxLength: 40 }
+        status: { $ref: "#/components/schemas/CompanyStatus" }
+        notes: { type: string, maxLength: 1000 }
+    EmploymentType:
+      type: string
+      enum: [full_time, internship, internship_ppo]
+    WorkMode:
+      type: string
+      enum: [on_site, hybrid, remote]
+    DriveStatus:
+      type: string
+      enum: [draft, open, closed, completed, cancelled]
+    EligibilityRule:
+      type: object
+      required: [minCgpa, maxActiveBacklogs, allowedDepartments, allowedPrograms, allowedBatches, allowedGraduationYears, allowAlreadyPlaced]
+      properties:
+        minCgpa: { type: number, minimum: 0, maximum: 10, default: 0 }
+        maxActiveBacklogs: { type: integer, minimum: 0, default: 0 }
+        allowedDepartments: { type: array, items: { type: string, minLength: 1 }, default: [] }
+        allowedPrograms: { type: array, items: { type: string, minLength: 1 }, default: [] }
+        allowedBatches: { type: array, items: { type: string, minLength: 1 }, default: [] }
+        allowedGraduationYears: { type: array, items: { type: integer, minimum: 2000, maximum: 2100 }, default: [] }
+        allowAlreadyPlaced: { type: boolean, default: false }
+        additionalRequirements: { type: [string, "null"], maxLength: 1000 }
+    EligibilityEvaluation:
+      type: object
+      properties:
+        eligible: { type: boolean }
+        reasons: { type: array, items: { type: string } }
+        details: { type: array, items: { type: object } }
+    Drive:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        companyId: { type: string, format: uuid }
+        companyName: { type: [string, "null"] }
+        title: { type: string }
+        roleTitle: { type: string }
+        employmentType: { $ref: "#/components/schemas/EmploymentType" }
+        workMode: { $ref: "#/components/schemas/WorkMode" }
+        jobDescription: { type: string }
+        workLocation: { type: string }
+        ctcLpa: { type: number, minimum: 0, maximum: 500 }
+        stipendMonthly: { type: [number, "null"], minimum: 0, maximum: 1000000 }
+        openingsCount: { type: integer, minimum: 1, maximum: 5000 }
+        applicationOpenAt: { type: string, format: date-time }
+        applicationDeadline: { type: string, format: date-time }
+        driveDate: { type: [string, "null"], format: date-time }
+        status: { $ref: "#/components/schemas/DriveStatus" }
+        applicantsCount: { type: integer }
+        eligibility: { $ref: "#/components/schemas/EligibilityRule" }
+        eligibilityEvaluation:
+          description: Included when called by a student.
+          $ref: "#/components/schemas/EligibilityEvaluation"
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    CreateDriveRequest:
+      type: object
+      required: [companyId, title, roleTitle, jobDescription, workLocation, ctcLpa, applicationDeadline, eligibility]
+      properties:
+        companyId: { type: string, format: uuid }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        roleTitle: { type: string, minLength: 1, maxLength: 160 }
+        employmentType: { $ref: "#/components/schemas/EmploymentType", default: full_time }
+        workMode: { $ref: "#/components/schemas/WorkMode", default: on_site }
+        jobDescription: { type: string, minLength: 1, maxLength: 5000 }
+        workLocation: { type: string, minLength: 1, maxLength: 160 }
+        ctcLpa: { type: number, minimum: 0, maximum: 500 }
+        stipendMonthly: { type: [number, "null"], minimum: 0, maximum: 1000000 }
+        openingsCount: { type: integer, minimum: 1, maximum: 5000, default: 1 }
+        applicationOpenAt: { type: string, format: date-time }
+        applicationDeadline: { type: string, format: date-time }
+        driveDate: { type: [string, "null"], format: date-time }
+        status: { $ref: "#/components/schemas/DriveStatus", default: draft }
+        eligibility: { $ref: "#/components/schemas/EligibilityRule" }
+    UpdateDriveRequest:
+      type: object
+      properties:
+        companyId: { type: string, format: uuid }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        roleTitle: { type: string, minLength: 1, maxLength: 160 }
+        employmentType: { $ref: "#/components/schemas/EmploymentType" }
+        workMode: { $ref: "#/components/schemas/WorkMode" }
+        jobDescription: { type: string, minLength: 1, maxLength: 5000 }
+        workLocation: { type: string, minLength: 1, maxLength: 160 }
+        ctcLpa: { type: number, minimum: 0, maximum: 500 }
+        stipendMonthly: { type: [number, "null"], minimum: 0, maximum: 1000000 }
+        openingsCount: { type: integer, minimum: 1, maximum: 5000 }
+        applicationOpenAt: { type: string, format: date-time }
+        applicationDeadline: { type: string, format: date-time }
+        driveDate: { type: [string, "null"], format: date-time }
+        status: { $ref: "#/components/schemas/DriveStatus" }
+        eligibility: { $ref: "#/components/schemas/EligibilityRule" }
+    UpsertStudentProfileRequest:
+      type: object
+      properties:
+        enrollmentId: { type: [string, "null"], format: uuid }
+        rollNumber: { type: [string, "null"], minLength: 1, maxLength: 40 }
+        department: { type: [string, "null"], minLength: 1, maxLength: 80 }
+        program: { type: [string, "null"], minLength: 1, maxLength: 80 }
+        batch: { type: [string, "null"], minLength: 1, maxLength: 40 }
+        graduationYear: { type: [integer, "null"], minimum: 2000, maximum: 2100 }
+        cgpa: { type: [number, "null"], minimum: 0, maximum: 10 }
+        activeBacklogs: { type: integer, minimum: 0, maximum: 50, default: 0 }
+        academicStanding: { type: string, enum: [good, probation], default: good }
+        skills: { type: array, maxItems: 30, items: { type: string, minLength: 1, maxLength: 60 } }
+        resumeUrl: { type: [string, "null"], format: uri }
+        linkedinUrl: { type: [string, "null"], format: uri }
+        portfolioUrl: { type: [string, "null"], format: uri }
+        phone: { type: [string, "null"], maxLength: 40 }
+    UpdateOwnProfileRequest:
+      type: object
+      description: Self-service fields editable by the authenticated student. Academic fields are officer/enrollment-managed only.
+      properties:
+        resumeUrl: { type: [string, "null"], format: uri }
+        skills: { type: array, maxItems: 30, items: { type: string, minLength: 1, maxLength: 60 } }
+        linkedinUrl: { type: [string, "null"], format: uri }
+        portfolioUrl: { type: [string, "null"], format: uri }
+        phone: { type: [string, "null"], maxLength: 40 }
+    ApplicationStage:
+      type: string
+      enum: [applied, under_review, shortlisted, assessment, interview, selected, rejected, withdrawn]
+    ApplyDriveRequest:
+      type: object
+      properties:
+        resumeUrl:
+          type: string
+          format: uri
+          description: Optional http(s) URL (max 500 chars enforced by database). Falls back to profile resumeUrl.
+        coverNote:
+          type: string
+          maxLength: 2000
+    UpdateApplicationStageRequest:
+      type: object
+      required: [stage]
+      properties:
+        stage:
+          type: string
+          enum: [applied, under_review, shortlisted, assessment, interview, selected, rejected]
+        officerNotes: { type: string, maxLength: 1000 }
+        rejectionReason: { type: string, maxLength: 1000 }
+    InterviewMode:
+      type: string
+      enum: [online, in_person, phone]
+    InterviewResult:
+      type: string
+      enum: [scheduled, passed, failed, no_show, rescheduled]
+    InterviewScheduleStatus:
+      type: string
+      enum: [scheduled, rescheduled, completed]
+    InterviewStudent:
+      type: object
+      description: Student-facing interview view. Excludes interviewerName, result, score, and feedback.
+      properties:
+        id: { type: string, format: uuid }
+        applicationId: { type: string, format: uuid }
+        roundNumber: { type: integer }
+        roundName: { type: string }
+        mode: { $ref: "#/components/schemas/InterviewMode" }
+        scheduledAt: { type: string, format: date-time }
+        durationMinutes: { type: integer }
+        locationOrLink: { type: [string, "null"] }
+        scheduleStatus: { $ref: "#/components/schemas/InterviewScheduleStatus" }
+        driveId: { type: [string, "null"], format: uuid }
+        driveTitle: { type: [string, "null"] }
+        roleTitle: { type: [string, "null"] }
+        companyName: { type: [string, "null"] }
+        studentUserId: { type: [string, "null"], format: uuid }
+        studentName: { type: string }
+        rollNumber: { type: [string, "null"] }
+        applicationStage: { type: [string, "null"] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    InterviewStaff:
+      allOf:
+        - $ref: "#/components/schemas/InterviewStudent"
+        - type: object
+          properties:
+            interviewerName: { type: [string, "null"] }
+            result: { $ref: "#/components/schemas/InterviewResult" }
+            score: { type: [number, "null"], minimum: 0, maximum: 100 }
+            feedback: { type: [string, "null"] }
+    ScheduleInterviewRequest:
+      type: object
+      required: [roundName, scheduledAt]
+      properties:
+        roundNumber: { type: integer, minimum: 1, maximum: 20, default: 1 }
+        roundName: { type: string, minLength: 1, maxLength: 160 }
+        mode: { $ref: "#/components/schemas/InterviewMode", default: online }
+        scheduledAt: { type: string, format: date-time }
+        durationMinutes: { type: integer, minimum: 10, maximum: 480, default: 45 }
+        locationOrLink: { type: string, maxLength: 300 }
+        interviewerName: { type: string, maxLength: 120 }
+    UpdateInterviewRequest:
+      type: object
+      properties:
+        roundNumber: { type: integer, minimum: 1, maximum: 20 }
+        roundName: { type: string, minLength: 1, maxLength: 160 }
+        mode: { $ref: "#/components/schemas/InterviewMode" }
+        scheduledAt: { type: string, format: date-time }
+        durationMinutes: { type: integer, minimum: 10, maximum: 480 }
+        locationOrLink: { type: [string, "null"], maxLength: 300 }
+        interviewerName: { type: [string, "null"], maxLength: 120 }
+        result: { $ref: "#/components/schemas/InterviewResult" }
+        score: { type: [number, "null"], minimum: 0, maximum: 100 }
+        feedback: { type: [string, "null"], maxLength: 2000 }
+    OfferStatus:
+      type: string
+      enum: [pending, accepted, declined, expired, revoked]
+      description: >
+        Active statuses are pending and accepted. A partial unique index enforces at most one
+        active offer per application, while permitting a new offer to be issued after any prior
+        offer is declined, expired, or revoked.
+    OfferStudent:
+      type: object
+      description: Student-facing offer view. Excludes internal officer notes.
+      properties:
+        id: { type: string, format: uuid }
+        applicationId: { type: string, format: uuid }
+        driveId: { type: string, format: uuid }
+        companyId: { type: string, format: uuid }
+        studentUserId: { type: string, format: uuid }
+        offeredRole: { type: string }
+        packageCtcLpa: { type: number, minimum: 0, maximum: 500 }
+        joiningDate: { type: [string, "null"], format: date }
+        offerDeadline: { type: [string, "null"], format: date }
+        offerReference: { type: [string, "null"] }
+        status: { $ref: "#/components/schemas/OfferStatus" }
+        issuedAt: { type: string, format: date-time }
+        respondedAt: { type: [string, "null"], format: date-time }
+        updatedAt: { type: string, format: date-time }
+    OfferStaff:
+      allOf:
+        - $ref: "#/components/schemas/OfferStudent"
+        - type: object
+          properties:
+            notes: { type: [string, "null"] }
+    IssueOfferRequest:
+      type: object
+      required: [offeredRole, packageCtcLpa]
+      properties:
+        offeredRole: { type: string, minLength: 1, maxLength: 160 }
+        packageCtcLpa: { type: number, minimum: 0, maximum: 500 }
+        joiningDate: { type: string, format: date }
+        offerDeadline: { type: string, format: date }
+        offerReference: { type: string, maxLength: 120 }
+        notes: { type: string, maxLength: 1000 }
+    UpdateOfferRequest:
+      type: object
+      description: >
+        Editable only while offer is pending. Finalized offer terms (accepted, declined,
+        expired, revoked) are protected by a database immutability trigger.
+      properties:
+        offeredRole: { type: string, minLength: 1, maxLength: 160 }
+        packageCtcLpa: { type: number, minimum: 0, maximum: 500 }
+        joiningDate: { type: string, format: date }
+        offerDeadline: { type: string, format: date }
+        offerReference: { type: string, maxLength: 120 }
+        notes: { type: string, maxLength: 1000 }
+    UpdateOfferStatusRequest:
+      type: object
+      required: [status]
+      properties:
+        status: { $ref: "#/components/schemas/OfferStatus" }
+    ApplicationHistoryEntry:
+      type: object
+      description: For students, note, changedBy, and changedByName are redacted (null).
+      properties:
+        id: { type: string, format: uuid }
+        applicationId: { type: string, format: uuid }
+        fromStage: { type: [string, "null"] }
+        toStage: { type: string }
+        note: { type: [string, "null"] }
+        changedBy: { type: [string, "null"], format: uuid }
+        changedByName: { type: [string, "null"] }
+        createdAt: { type: string, format: date-time }
+    ApplicationRecord:
+      type: object
+      description: >
+        When multiple historical offers exist for an application, offer returns the active
+        offer (pending or accepted) if present, otherwise the most recently issued offer.
+        For students, officerNotes and rejectionReason are null and nested interviews/history/offer
+        use redacted student-safe shapes.
+      properties:
+        id: { type: string, format: uuid }
+        driveId: { type: string, format: uuid }
+        driveTitle: { type: [string, "null"] }
+        roleTitle: { type: [string, "null"] }
+        ctcLpa: { type: [number, "null"] }
+        companyId: { type: [string, "null"], format: uuid }
+        companyName: { type: [string, "null"] }
+        studentUserId: { type: string, format: uuid }
+        studentName: { type: string }
+        rollNumber: { type: [string, "null"] }
+        department: { type: [string, "null"] }
+        program: { type: [string, "null"] }
+        batch: { type: [string, "null"] }
+        cgpa: { type: [number, "null"] }
+        activeBacklogs: { type: [integer, "null"] }
+        stage: { $ref: "#/components/schemas/ApplicationStage" }
+        resumeUrl: { type: [string, "null"] }
+        coverNote: { type: [string, "null"] }
+        officerNotes: { type: [string, "null"] }
+        rejectionReason: { type: [string, "null"] }
+        appliedAt: { type: string, format: date-time }
+        withdrawnAt: { type: [string, "null"], format: date-time }
+        updatedAt: { type: string, format: date-time }
+        interviews:
+          type: array
+          items:
+            oneOf:
+              - $ref: "#/components/schemas/InterviewStaff"
+              - $ref: "#/components/schemas/InterviewStudent"
+        history:
+          type: array
+          items: { $ref: "#/components/schemas/ApplicationHistoryEntry" }
+        offer:
+          oneOf:
+            - $ref: "#/components/schemas/OfferStaff"
+            - $ref: "#/components/schemas/OfferStudent"
+            - type: "null"
+    BatchReport:
+      type: object
+      properties:
+        batch: { type: string }
+        totalStudents: { type: integer }
+        eligibleStudents: { type: integer }
+        applicantsCount: { type: integer }
+        placedStudents: { type: integer }
+        placementPercentage: { type: number }
+        avgPackageLpa: { type: number }
+        highestPackageLpa: { type: number }
+    PackageBucket:
+      type: object
+      properties:
+        label: { type: string }
+        count: { type: integer }
+  parameters:
+    PageParam:
+      in: query
+      name: page
+      schema: { type: integer, minimum: 1, maximum: 1000 }
+    PageSizeParam:
+      in: query
+      name: pageSize
+      schema: { type: integer, minimum: 1, maximum: 500 }
+    SearchParam:
+      in: query
+      name: search
+      schema: { type: string, maxLength: 160 }
+    SortOrderParam:
+      in: query
+      name: sortOrder
+      schema: { type: string, enum: [asc, desc] }
+    UuidIdParam:
+      in: path
+      name: id
+      required: true
+      schema: { type: string, format: uuid }
+  responses:
+    BadRequest:
+      description: Validation error
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ApiError" }
+    Unauthorized:
+      description: Missing or invalid bearer JWT
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ApiError" }
+    Forbidden:
+      description: Caller role is not permitted for this endpoint
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ApiError" }
+    NotFound:
+      description: Resource not found in caller's tenant (or outside HOD department scope)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ApiError" }
+paths:
+  /api/placements/catalog:
+    get:
+      summary: Academic catalog resolved from Institutional Ops or placement profiles
+      description: Allowed roles - placement_officer, institution_admin, hod, faculty, student.
+      responses:
+        "200": { description: Catalog returned }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/placements/overview:
+    get:
+      summary: Placement overview metrics, upcoming interviews/deadlines, activity, and reports
+      description: Allowed roles - placement_officer, institution_admin, hod (strictly scoped to assigned departments).
+      parameters:
+        - in: query
+          name: department
+          schema: { type: string, maxLength: 80 }
+        - in: query
+          name: from
+          schema: { type: string, format: date }
+        - in: query
+          name: to
+          schema: { type: string, format: date }
+      responses:
+        "200": { description: Metrics, upcoming interviews, recent activity, and reports }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/placements/reports:
+    get:
+      summary: Filtered placement analytics and reports
+      description: >
+        Allowed roles - placement_officer, institution_admin, hod (assigned departments only).
+        Returns company, department, batch, drive, and package distribution reports.
+      parameters:
+        - in: query
+          name: department
+          schema: { type: string, maxLength: 80 }
+        - in: query
+          name: from
+          schema: { type: string, format: date }
+        - in: query
+          name: to
+          schema: { type: string, format: date }
+      responses:
+        "200": { description: Filtered analytics payload including batchReports and packageDistribution }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/placements/companies:
+    get:
+      summary: List partner companies in caller's institution
+      description: >
+        Allowed roles - placement_officer, institution_admin, hod, faculty, student.
+        Students and faculty read from the restricted non-PII view (recruiter contacts and notes omitted/blanked).
+      parameters:
+        - $ref: "#/components/parameters/PageParam"
+        - $ref: "#/components/parameters/PageSizeParam"
+        - $ref: "#/components/parameters/SearchParam"
+        - $ref: "#/components/parameters/SortOrderParam"
+        - in: query
+          name: status
+          schema: { $ref: "#/components/schemas/CompanyStatus" }
+        - in: query
+          name: tier
+          schema: { $ref: "#/components/schemas/CompanyTier" }
+        - in: query
+          name: sortBy
+          schema: { type: string, enum: [createdAt, name, driveCount] }
+      responses:
+        "200": { description: Paginated company list (CompanyStaff or CompanyPublic depending on role) }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      summary: Register a new partner company
+      description: Allowed roles - placement_officer, institution_admin.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateCompanyRequest" }
+      responses:
+        "201": { description: Created company }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { description: Duplicate company name in institution (DUPLICATE_COMPANY) }
+  /api/placements/companies/{id}:
+    get:
+      summary: Get company detail and associated drives
+      description: >
+        Allowed roles - placement_officer, institution_admin, hod, faculty, student.
+        Recruiter contacts and notes are omitted/blanked for students and faculty.
+      parameters:
+        - $ref: "#/components/parameters/UuidIdParam"
+      responses:
+        "200": { description: Company detail }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      summary: Update company details or archive status
+      description: Allowed roles - placement_officer, institution_admin.
+      parameters:
+        - $ref: "#/components/parameters/UuidIdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateCompanyRequest" }
+      responses:
+        "200": { description: Updated company }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: Duplicate company name in institution (DUPLICATE_COMPANY) }
+  /api/placements/drives:
+    get:
+      summary: List placement drives
+      description: >
+        Allowed roles - placement_officer, institution_admin, hod, faculty, student.
+        Students see non-draft drives with live eligibilityEvaluation; applicant counts are omitted for students and faculty.
+      parameters:
+        - $ref: "#/components/parameters/PageParam"
+        - $ref: "#/components/parameters/PageSizeParam"
+        - $ref: "#/components/parameters/SearchParam"
+        - $ref: "#/components/parameters/SortOrderParam"
+        - in: query
+          name: status
+          schema: { $ref: "#/components/schemas/DriveStatus" }
+        - in: query
+          name: employmentType
+          schema: { $ref: "#/components/schemas/EmploymentType" }
+        - in: query
+          name: workMode
+          schema: { $ref: "#/components/schemas/WorkMode" }
+        - in: query
+          name: companyId
+          schema: { type: string, format: uuid }
+        - in: query
+          name: department
+          schema: { type: string, maxLength: 80 }
+        - in: query
+          name: eligibleOnly
+          schema: { type: string, enum: ["true", "false"] }
+        - in: query
+          name: sortBy
+          schema: { type: string, enum: [createdAt, deadline, ctc, applicants] }
+      responses:
+        "200": { description: Paginated drive list }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      summary: Create placement drive with eligibility rules
+      description: Allowed roles - placement_officer, institution_admin.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateDriveRequest" }
+      responses:
+        "201": { description: Created drive }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/placements/drives/{id}:
+    patch:
+      summary: Update placement drive and eligibility rules
+      description: Allowed roles - placement_officer, institution_admin.
+      parameters:
+        - $ref: "#/components/parameters/UuidIdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateDriveRequest" }
+      responses:
+        "200": { description: Updated drive }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/placements/drives/{id}/eligibility-pool:
+    get:
+      summary: Evaluate students against drive eligibility criteria
+      description: Allowed roles - placement_officer, institution_admin, hod (assigned departments only).
+      parameters:
+        - $ref: "#/components/parameters/UuidIdParam"
+        - $ref: "#/components/parameters/PageParam"
+        - $ref: "#/components/parameters/PageSizeParam"
+        - $ref: "#/components/parameters/SearchParam"
+        - $ref: "#/components/parameters/SortOrderParam"
+        - in: query
+          name: eligible
+          schema: { type: string, enum: ["true", "false"] }
+        - in: query
+          name: department
+          schema: { type: string, maxLength: 80 }
+        - in: query
+          name: batch
+          schema: { type: string, maxLength: 40 }
+        - in: query
+          name: sortBy
+          schema: { type: string, enum: [rollNumber, name, cgpa] }
+      responses:
+        "200": { description: Eligibility pool list }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/placements/student-profiles:
+    get:
+      summary: List resolved student placement profiles
+      description: >
+        Allowed roles - placement_officer, institution_admin, hod (assigned departments only),
+        student (own profile only).
+      parameters:
+        - $ref: "#/components/parameters/PageParam"
+        - $ref: "#/components/parameters/PageSizeParam"
+        - $ref: "#/components/parameters/SearchParam"
+        - $ref: "#/components/parameters/SortOrderParam"
+        - in: query
+          name: department
+          schema: { type: string, maxLength: 80 }
+        - in: query
+          name: batch
+          schema: { type: string, maxLength: 40 }
+        - in: query
+          name: sortBy
+          schema: { type: string, enum: [rollNumber, name, cgpa] }
+      responses:
+        "200": { description: Student placement profile list }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/placements/student-directory:
+    get:
+      summary: List student members from public.people with enrollment status
+      description: Allowed roles - placement_officer, institution_admin.
+      parameters:
+        - $ref: "#/components/parameters/PageParam"
+        - $ref: "#/components/parameters/PageSizeParam"
+        - $ref: "#/components/parameters/SearchParam"
+        - $ref: "#/components/parameters/SortOrderParam"
+      responses:
+        "200": { description: Student directory }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/placements/student-profiles/me:
+    patch:
+      summary: Student updates permitted self-service profile fields
+      description: Allowed role - student. Academic fields cannot be edited by students.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateOwnProfileRequest" }
+      responses:
+        "200": { description: Updated student placement profile }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: Placement academic profile not initialized (PROFILE_NOT_FOUND) }
+  /api/placements/student-profiles/{userId}:
+    put:
+      summary: Officer configures student placement readiness profile
+      description: Allowed roles - placement_officer, institution_admin.
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpsertStudentProfileRequest" }
+      responses:
+        "200": { description: Saved student placement profile }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/placements/applications:
+    get:
+      summary: List placement applications with interviews, offers, and stage history
+      description: >
+        Allowed roles - placement_officer, institution_admin, hod (assigned departments only),
+        student (own applications via redacted student-safe views).
+      parameters:
+        - $ref: "#/components/parameters/PageParam"
+        - $ref: "#/components/parameters/PageSizeParam"
+        - $ref: "#/components/parameters/SearchParam"
+        - $ref: "#/components/parameters/SortOrderParam"
+        - in: query
+          name: companyId
+          schema: { type: string, format: uuid }
+        - in: query
+          name: driveId
+          schema: { type: string, format: uuid }
+        - in: query
+          name: department
+          schema: { type: string, maxLength: 80 }
+        - in: query
+          name: batch
+          schema: { type: string, maxLength: 40 }
+        - in: query
+          name: stage
+          schema: { $ref: "#/components/schemas/ApplicationStage" }
+        - in: query
+          name: sortBy
+          schema: { type: string, enum: [appliedAt, cgpa, studentName] }
+      responses:
+        "200":
+          description: Paginated application list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/ApplicationRecord" }
+                  meta: { $ref: "#/components/schemas/PaginationMeta" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/placements/drives/{id}/apply:
+    post:
+      summary: Student applies to an open, eligible placement drive
+      description: >
+        Allowed role - student. Executes atomically via SECURITY DEFINER RPC with a per-student
+        advisory lock and full database-side eligibility enforcement (CGPA, backlogs, department,
+        program, batch, graduation year, and already-placed rules).
+      parameters:
+        - $ref: "#/components/parameters/UuidIdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApplyDriveRequest" }
+      responses:
+        "201": { description: Application submitted }
+        "400": { description: Validation error or invalid http(s) resume URL / cover note (VALIDATION_ERROR) }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: Duplicate active application (DUPLICATE_APPLICATION) }
+        "422": { description: Drive closed, missing placement profile, or ineligible (DRIVE_CLOSED, PROFILE_REQUIRED, NOT_ELIGIBLE) }
+  /api/placements/applications/{id}/withdraw:
+    post:
+      summary: Student withdraws own application in an early stage
+      description: >
+        Allowed role - student. Permitted only from applied, under_review, or shortlisted
+        via SECURITY DEFINER RPC. Preserves application history.
+      parameters:
+        - $ref: "#/components/parameters/UuidIdParam"
+      responses:
+        "200": { description: Application withdrawn }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { description: Stage no longer allows withdrawal (WITHDRAW_NOT_ALLOWED) }
+  /api/placements/applications/{id}/stage:
+    patch:
+      summary: Officer updates application stage and internal notes/rejection reason
+      description: Allowed roles - placement_officer, institution_admin. Withdrawn applications cannot be modified.
+      parameters:
+        - $ref: "#/components/parameters/UuidIdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateApplicationStageRequest" }
+      responses:
+        "200": { description: Updated application }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { description: Application already withdrawn (ALREADY_WITHDRAWN) }
+  /api/placements/interviews:
+    get:
+      summary: List interviews scoped by role and tenant
+      description: >
+        Allowed roles - placement_officer, institution_admin, hod (assigned departments only),
+        student (own interviews via redacted view; result filter is ignored for students).
+      parameters:
+        - $ref: "#/components/parameters/PageParam"
+        - $ref: "#/components/parameters/PageSizeParam"
+        - $ref: "#/components/parameters/SearchParam"
+        - $ref: "#/components/parameters/SortOrderParam"
+        - in: query
+          name: mode
+          schema: { $ref: "#/components/schemas/InterviewMode" }
+        - in: query
+          name: result
+          schema: { $ref: "#/components/schemas/InterviewResult" }
+        - in: query
+          name: statusGroup
+          schema: { type: string, enum: [upcoming, completed, all] }
+        - in: query
+          name: sortBy
+          schema: { type: string, enum: [scheduledAt, roundNumber] }
+      responses:
+        "200": { description: Paginated interview list (InterviewStaff or InterviewStudent depending on role) }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/placements/applications/{id}/interviews:
+    post:
+      summary: Officer schedules interview round for an application
+      description: Allowed roles - placement_officer, institution_admin. Rejected or withdrawn applications are rejected.
+      parameters:
+        - $ref: "#/components/parameters/UuidIdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ScheduleInterviewRequest" }
+      responses:
+        "201": { description: Interview scheduled }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { description: Cannot schedule interview for closed application (INVALID_STAGE) }
+  /api/placements/interviews/{id}:
+    patch:
+      summary: Officer updates interview details, result, score, or feedback
+      description: Allowed roles - placement_officer, institution_admin.
+      parameters:
+        - $ref: "#/components/parameters/UuidIdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateInterviewRequest" }
+      responses:
+        "200": { description: Interview updated }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/placements/offers:
+    get:
+      summary: List offers scoped by role and tenant
+      description: >
+        Allowed roles - placement_officer, institution_admin, hod (assigned departments only),
+        student (own offers via redacted view without internal notes).
+      parameters:
+        - $ref: "#/components/parameters/PageParam"
+        - $ref: "#/components/parameters/PageSizeParam"
+        - $ref: "#/components/parameters/SearchParam"
+        - $ref: "#/components/parameters/SortOrderParam"
+        - in: query
+          name: status
+          schema: { $ref: "#/components/schemas/OfferStatus" }
+        - in: query
+          name: companyId
+          schema: { type: string, format: uuid }
+        - in: query
+          name: sortBy
+          schema: { type: string, enum: [issuedAt, packageCtcLpa, offerDeadline] }
+      responses:
+        "200": { description: Paginated offer list (OfferStaff or OfferStudent depending on role) }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/placements/applications/{id}/offer:
+    post:
+      summary: Officer issues a new offer for an application
+      description: >
+        Allowed roles - placement_officer, institution_admin.
+        A partial unique index permits at most one active offer (pending or accepted) per
+        application. Re-issuing an offer is permitted after prior offers are declined, expired,
+        or revoked; historical offers remain preserved.
+      parameters:
+        - $ref: "#/components/parameters/UuidIdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/IssueOfferRequest" }
+      responses:
+        "201":
+          description: Offer issued
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: "#/components/schemas/OfferStaff" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: An active pending/accepted offer already exists (DUPLICATE_ACTIVE_OFFER) }
+        "422": { description: Cannot issue offer for rejected or withdrawn application (INVALID_STAGE) }
+  /api/placements/offers/{id}:
+    patch:
+      summary: Officer edits pending offer compensation, dates, or notes
+      description: >
+        Allowed roles - placement_officer, institution_admin.
+        Database trigger blocks edits to finalized offer terms (accepted, declined, expired, revoked).
+      parameters:
+        - $ref: "#/components/parameters/UuidIdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateOfferRequest" }
+      responses:
+        "200":
+          description: Offer updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: "#/components/schemas/OfferStaff" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/placements/offers/{id}/status:
+    patch:
+      summary: Update offer status (student response or officer status transition)
+      description: >
+        Allowed roles - placement_officer, institution_admin, student.
+        Students may only accept or decline their own pending offer before offerDeadline via
+        SECURITY DEFINER RPC with a per-student advisory lock preventing concurrent acceptance
+        of multiple offers when already-placed rules prohibit it.
+        Officers may transition pending offers or revoke an accepted offer (accepted -> revoked);
+        other finalized states are immutable.
+      parameters:
+        - $ref: "#/components/parameters/UuidIdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateOfferStatusRequest" }
+      responses:
+        "200": { description: Offer status updated }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: Another active offer exists for this application (DUPLICATE_ACTIVE_OFFER) }
+        "422": { description: Expired offer, already placed, or invalid transition (OFFER_EXPIRED, ALREADY_PLACED, INVALID_OFFER_TRANSITION) }

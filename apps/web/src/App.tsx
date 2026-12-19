@@ -14,6 +14,15 @@ import { LandingPage } from './modules/marketing/LandingPage';
 import { RequestAccessPage } from './modules/marketing/RequestAccessPage';
 import { CsvImportPage } from './modules/people/CsvImportPage';
 import { PeoplePage } from './modules/people/PeoplePage';
+import { ApplicationsPage as PlacementsApplicationsPage } from './modules/placements/ApplicationsPage';
+import { CompaniesPage as PlacementsCompaniesPage } from './modules/placements/CompaniesPage';
+import { DrivesPage as PlacementsDrivesPage } from './modules/placements/DrivesPage';
+import { EligibilityPoolPage as PlacementsEligibilityPage } from './modules/placements/EligibilityPoolPage';
+import { InterviewsPage as PlacementsInterviewsPage } from './modules/placements/InterviewsPage';
+import { OffersPage as PlacementsOffersPage } from './modules/placements/OffersPage';
+import { PlacementsDashboardPage } from './modules/placements/PlacementsDashboardPage';
+import { ReportsPage as PlacementsReportsPage } from './modules/placements/ReportsPage';
+import { StudentPlacementsPage } from './modules/placements/StudentPlacementsPage';
 import { ProfilePage } from './modules/profile/ProfilePage';
 import { AppShell } from './shared/components/AppShell';
 import { Skeleton } from './shared/components/Skeleton';
@@ -22,13 +31,16 @@ import type { UserRole } from './shared/types';
 
 function RoleRoute({
   allowedRole,
+  allowedRoles,
   children,
 }: {
-  allowedRole: UserRole;
+  allowedRole?: UserRole;
+  allowedRoles?: UserRole[];
   children: ReactNode;
 }) {
   const { role } = useAuth();
-  if (role !== allowedRole) {
+  const permitted = allowedRoles ?? (allowedRole ? [allowedRole] : []);
+  if (!role || !permitted.includes(role)) {
     return <ForbiddenPage />;
   }
   return <>{children}</>;
@@ -102,10 +114,106 @@ function AuthenticatedShell() {
           }
         />
         <Route
+          path="/student/placements"
+          element={
+            <RoleRoute allowedRole="student">
+              <StudentPlacementsPage section="opportunities" />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/student/placements/applications"
+          element={
+            <RoleRoute allowedRole="student">
+              <StudentPlacementsPage section="applications" />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/student/placements/interviews"
+          element={
+            <RoleRoute allowedRole="student">
+              <StudentPlacementsPage section="interviews" />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/student/placements/offers"
+          element={
+            <RoleRoute allowedRole="student">
+              <StudentPlacementsPage section="offers" />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/student/placements/profile"
+          element={
+            <RoleRoute allowedRole="student">
+              <StudentPlacementsPage section="profile" />
+            </RoleRoute>
+          }
+        />
+        <Route
           path="/placements"
           element={
-            <RoleRoute allowedRole="placement_officer">
-              <DashboardPage userRole="placement_officer" />
+            <RoleRoute allowedRoles={['placement_officer', 'institution_admin']}>
+              <PlacementsDashboardPage />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/placements/companies"
+          element={
+            <RoleRoute allowedRoles={['placement_officer', 'institution_admin']}>
+              <PlacementsCompaniesPage />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/placements/drives"
+          element={
+            <RoleRoute allowedRoles={['placement_officer', 'institution_admin']}>
+              <PlacementsDrivesPage />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/placements/eligibility"
+          element={
+            <RoleRoute allowedRoles={['placement_officer', 'institution_admin']}>
+              <PlacementsEligibilityPage />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/placements/applications"
+          element={
+            <RoleRoute allowedRoles={['placement_officer', 'institution_admin']}>
+              <PlacementsApplicationsPage />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/placements/interviews"
+          element={
+            <RoleRoute allowedRoles={['placement_officer', 'institution_admin']}>
+              <PlacementsInterviewsPage />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/placements/offers"
+          element={
+            <RoleRoute allowedRoles={['placement_officer', 'institution_admin']}>
+              <PlacementsOffersPage />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/placements/analytics"
+          element={
+            <RoleRoute allowedRoles={['placement_officer', 'institution_admin']}>
+              <PlacementsReportsPage />
             </RoleRoute>
           }
         />
